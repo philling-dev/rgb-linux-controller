@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import List, NamedTuple, Optional
 
-from rgb_controller.backends import Backend, Device, create_backend
+from rgb_controller.backends import Backend, Device, create_backend, mode_ignores_color
 from rgb_controller.colors import Color, parse_color
-from rgb_controller.errors import DeviceError
+from rgb_controller.errors import DeviceError, ServerUnavailableError
 
 # Default lighting mode when the user does not specify one.
 DEFAULT_MODE = "Static"
@@ -17,13 +17,16 @@ class ApplyResult(NamedTuple):
 
     Attributes:
         device: The targeted device.
-        ok: Whether the color was applied successfully.
+        ok: Whether the command was applied successfully.
         error: Error message when ``ok`` is ``False``, otherwise ``None``.
+        color_applied: ``False`` when the mode ignores the requested color
+            (e.g. Rainbow); the mode still changed, but the color did not.
     """
 
     device: Device
     ok: bool
     error: Optional[str]
+    color_applied: bool = True
 
 
 class RGBController:
@@ -45,6 +48,16 @@ class RGBController:
         self._backend = backend if backend is not None else create_backend()
         self._devices: Optional[List[Device]] = None
 
+    def __enter__(self) -> "RGBController":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Release backend resources (e.g. close the SDK socket)."""
+        self._backend.close()
+
     @property
     def devices(self) -> List[Device]:
         """Detected devices, discovered lazily and cached after first access."""
@@ -56,6 +69,28 @@ class RGBController:
         """Force re-detection of devices and return the fresh list."""
         self._devices = self._backend.list_devices()
         return self._devices
+
+    def _select_targets(self, kind: Optional[str]) -> List[Device]:
+        """Return the devices to act on, validating that any exist.
+
+        Args:
+            kind: Optional category filter.
+
+        Returns:
+            Every device when ``kind`` is ``None``, else those of that category.
+
+        Raises:
+            DeviceError: If no devices are detected at all.
+        """
+        all_devices = self.devices
+        if not all_devices:
+            raise DeviceError(
+                "No RGB devices detected. Ensure OpenRGB is installed and, on "
+                "first boot, that you rebooted after installation."
+            )
+        if kind is None:
+            return all_devices
+        return [device for device in all_devices if device.kind == kind]
 
     def apply(
         self,
@@ -74,28 +109,58 @@ class RGBController:
 
         Returns:
             One :class:`ApplyResult` per targeted device, in device order.
+            Empty if ``kind`` matches no device (the caller decides how to
+            report that).
 
         Raises:
             ColorError: If ``color`` cannot be parsed.
             DeviceError: If no devices are detected at all.
         """
         parsed: Color = parse_color(color)
-
-        targets = self.devices
-        if kind is not None:
-            targets = [device for device in targets if device.kind == kind]
-
-        if not self.devices:
-            raise DeviceError(
-                "No RGB devices detected. Ensure OpenRGB is installed and, on "
-                "first boot, that you rebooted after installation."
-            )
+        targets = self._select_targets(kind)
+        color_applied = not mode_ignores_color(mode)
 
         results: List[ApplyResult] = []
         for device in targets:
             try:
                 self._backend.set_color(device, parsed, mode)
+                results.append(ApplyResult(device, True, None, color_applied))
+            except ServerUnavailableError:
+                # The server dropped mid-batch: abort rather than reporting a
+                # misleading per-device failure for every remaining device.
+                raise
+            except DeviceError as exc:
+                results.append(ApplyResult(device, False, str(exc), color_applied))
+        return results
+
+    def resize(
+        self, size: int, zone: int = 0, kind: Optional[str] = None
+    ) -> List[ApplyResult]:
+        """Set the LED count of a zone on every matching device.
+
+        Needed for ARGB headers (e.g. AIGO fans wired through a motherboard
+        header): OpenRGB must know how many LEDs are attached to light them
+        correctly in Direct mode.
+
+        Args:
+            size: Number of LEDs on the zone.
+            zone: Zone index (default the first zone).
+            kind: Optional category filter.
+
+        Returns:
+            One :class:`ApplyResult` per targeted device.
+
+        Raises:
+            DeviceError: If no devices are detected at all.
+        """
+        targets = self._select_targets(kind)
+        results: List[ApplyResult] = []
+        for device in targets:
+            try:
+                self._backend.resize_zone(device, zone, size)
                 results.append(ApplyResult(device, True, None))
+            except ServerUnavailableError:
+                raise
             except DeviceError as exc:
                 results.append(ApplyResult(device, False, str(exc)))
         return results

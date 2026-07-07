@@ -5,6 +5,7 @@ Usage examples::
     rgb-controller blue
     rgb-controller red --mode Breathing
     rgb-controller "#FF6600" --kind memory
+    rgb-controller --leds 12 --kind motherboard   # set ARGB LED count
     rgb-controller --list
 """
 
@@ -15,6 +16,7 @@ import sys
 from typing import Optional, Sequence
 
 from rgb_controller import __version__
+from rgb_controller.backends import ALL_KINDS
 from rgb_controller.colors import NAMED_COLORS
 from rgb_controller.controller import DEFAULT_MODE, RGBController
 from rgb_controller.errors import ColorError, ControllerError
@@ -23,8 +25,9 @@ from rgb_controller.errors import ColorError, ControllerError
 _ICON_OK = "✅"
 _ICON_FAIL = "❌"
 _ICON_INFO = "🌈"
+_ICON_WARN = "⚠️"
 
-# Category label used for device grouping in `--list` output.
+# Category icons for `--list` output. Every ALL_KINDS value must have an entry.
 _KIND_ICONS = {
     "memory": "💾",
     "motherboard": "🔧",
@@ -32,6 +35,7 @@ _KIND_ICONS = {
     "gpu": "🎮",
     "keyboard": "⌨️",
     "mouse": "🖱️",
+    "ledstrip": "🌈",
     "other": "🔸",
 }
 
@@ -46,12 +50,14 @@ def _build_parser() -> argparse.ArgumentParser:
             "Colors: "
             + ", ".join(sorted(NAMED_COLORS))
             + " or a hex code like #FF6600\n"
-            "Modes:  Static, Breathing, 'Rainbow Wave', 'Color Pulse', "
-            "'Color Shift'\n\n"
+            "Modes:  depend on the device — common ones are Direct, Static,\n"
+            "        Breathing, Flashing, Rainbow, Spectrum Cycle. Use --list\n"
+            "        then check OpenRGB for the exact names your device exposes.\n\n"
             "Examples:\n"
             "  rgb-controller blue\n"
             "  rgb-controller red --mode Breathing\n"
             "  rgb-controller '#FF6600' --kind memory\n"
+            "  rgb-controller --leds 12 --kind motherboard\n"
             "  rgb-controller --list"
         ),
     )
@@ -63,8 +69,20 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--kind",
-        choices=sorted(_KIND_ICONS),
+        choices=sorted(ALL_KINDS),
         help="Only target devices of this category",
+    )
+    parser.add_argument(
+        "--leds",
+        type=int,
+        metavar="N",
+        help="Set the LED count of an ARGB zone (for fans on a header), then exit",
+    )
+    parser.add_argument(
+        "--zone",
+        type=int,
+        default=0,
+        help="Zone index for --leds (default: 0)",
     )
     parser.add_argument(
         "--list",
@@ -98,40 +116,64 @@ def _print_devices(controller: RGBController) -> None:
         print(f"{icon} Device {device.index}: {device.name} ({device.kind})")
 
 
-def _apply_color(
-    controller: RGBController, color: str, mode: str, kind: Optional[str]
-) -> int:
-    """Apply a color and print a per-device summary.
+def _summarize(results, total_label: str) -> int:
+    """Print a per-device summary and return the exit code.
+
+    Args:
+        results: List of ApplyResult.
+        total_label: Noun for the success line, e.g. "configured" or "resized".
 
     Returns:
-        Process exit code: ``0`` if at least one device succeeded, else ``1``.
+        ``0`` if at least one device succeeded, else ``1``.
     """
-    print(f"{_ICON_INFO} Applying '{color}' (mode: {mode})")
-    print("-" * 40)
-    results = controller.apply(color, mode=mode, kind=kind)
-
-    if not results:
-        target = f" of kind '{kind}'" if kind else ""
-        print(f"{_ICON_FAIL} No devices{target} to control.")
-        return 1
-
     succeeded = 0
     for result in results:
         if result.ok:
             succeeded += 1
-            print(f"   {_ICON_OK} {result.device.name}")
+            note = ""
+            if not result.color_applied:
+                note = f"  ({_ICON_WARN} mode ignores color; only the mode changed)"
+            print(f"   {_ICON_OK} {result.device.name}{note}")
         else:
             print(f"   {_ICON_FAIL} {result.device.name}: {result.error}")
 
     print("-" * 40)
     total = len(results)
     if succeeded == total:
-        print(f"🎉 All {total} device(s) configured!")
+        print(f"🎉 All {total} device(s) {total_label}!")
     elif succeeded:
-        print(f"⚠️  {succeeded}/{total} device(s) configured.")
+        print(f"{_ICON_WARN}  {succeeded}/{total} device(s) {total_label}.")
     else:
-        print(f"{_ICON_FAIL} No devices could be configured.")
+        print(f"{_ICON_FAIL} No devices could be {total_label}.")
     return 0 if succeeded else 1
+
+
+def _apply_color(
+    controller: RGBController, color: str, mode: str, kind: Optional[str]
+) -> int:
+    """Apply a color and print a per-device summary."""
+    print(f"{_ICON_INFO} Applying '{color}' (mode: {mode})")
+    print("-" * 40)
+    results = controller.apply(color, mode=mode, kind=kind)
+    if not results:
+        target = f" of kind '{kind}'" if kind else ""
+        print(f"{_ICON_FAIL} No devices{target} to control.")
+        return 1
+    return _summarize(results, "configured")
+
+
+def _resize(
+    controller: RGBController, size: int, zone: int, kind: Optional[str]
+) -> int:
+    """Resize an ARGB zone on matching devices and print a summary."""
+    print(f"{_ICON_INFO} Setting zone {zone} to {size} LED(s)")
+    print("-" * 40)
+    results = controller.resize(size, zone=zone, kind=kind)
+    if not results:
+        target = f" of kind '{kind}'" if kind else ""
+        print(f"{_ICON_FAIL} No devices{target} to resize.")
+        return 1
+    return _summarize(results, "resized")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -154,15 +196,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"{_ICON_FAIL} {exc}", file=sys.stderr)
         return 1
 
-    if args.list:
-        _print_devices(controller)
-        return 0
-
-    if not args.color:
-        parser.print_help()
-        return 0
-
     try:
+        if args.list:
+            _print_devices(controller)
+            return 0
+
+        if args.leds is not None:
+            return _resize(controller, args.leds, args.zone, args.kind)
+
+        if not args.color:
+            parser.print_help()
+            return 0
+
         return _apply_color(controller, args.color, args.mode, args.kind)
     except ColorError as exc:
         print(f"{_ICON_FAIL} {exc}", file=sys.stderr)
@@ -170,6 +215,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except ControllerError as exc:
         print(f"{_ICON_FAIL} {exc}", file=sys.stderr)
         return 1
+    finally:
+        controller.close()
 
 
 def _cli_only_backend():

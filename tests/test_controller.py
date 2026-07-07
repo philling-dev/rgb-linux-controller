@@ -6,7 +6,7 @@ import pytest
 
 from rgb_controller.backends import Device
 from rgb_controller.controller import RGBController
-from rgb_controller.errors import ColorError, DeviceError
+from rgb_controller.errors import ColorError, DeviceError, ServerUnavailableError
 
 from .conftest import FakeBackend
 
@@ -39,6 +39,66 @@ class TestKindFilter:
     def test_no_matching_kind_returns_empty(self, fake_backend: FakeBackend) -> None:
         controller = RGBController(backend=fake_backend)
         assert controller.apply("blue", kind="gpu") == []
+
+    def test_no_devices_raises_even_with_kind(self) -> None:
+        # C1 regression: emptiness must be checked on the full list, before the
+        # kind filter, so a real "no devices" case still raises.
+        controller = RGBController(backend=FakeBackend(devices=[]))
+        with pytest.raises(DeviceError, match="No RGB devices"):
+            controller.apply("red", kind="memory")
+
+
+class TestColorApplied:
+    def test_color_applied_true_for_static(self, fake_backend: FakeBackend) -> None:
+        controller = RGBController(backend=fake_backend)
+        results = controller.apply("red", mode="Static")
+        assert all(r.color_applied for r in results)
+
+    def test_color_applied_false_for_rainbow(self, fake_backend: FakeBackend) -> None:
+        controller = RGBController(backend=fake_backend)
+        results = controller.apply("red", mode="Rainbow")
+        assert all(r.color_applied is False for r in results)
+
+
+class TestServerDropAborts:
+    def test_server_drop_aborts_batch(self) -> None:
+        devices = [Device(0, "A", "memory"), Device(1, "B", "memory")]
+        backend = FakeBackend(devices, server_drop_indexes=(0,))
+        controller = RGBController(backend=backend)
+        with pytest.raises(ServerUnavailableError):
+            controller.apply("red")
+        # Aborted before touching device 1.
+        assert backend.calls == []
+
+
+class TestResize:
+    def test_resize_all_devices(self, fake_backend: FakeBackend) -> None:
+        controller = RGBController(backend=fake_backend)
+        results = controller.resize(12)
+        assert all(r.ok for r in results)
+        assert fake_backend.resizes == [(0, 0, 12), (1, 0, 12), (2, 0, 12)]
+
+    def test_resize_with_kind_and_zone(self, fake_backend: FakeBackend) -> None:
+        controller = RGBController(backend=fake_backend)
+        controller.resize(8, zone=1, kind="motherboard")
+        assert fake_backend.resizes == [(2, 1, 8)]
+
+    def test_resize_no_devices_raises(self) -> None:
+        controller = RGBController(backend=FakeBackend(devices=[]))
+        with pytest.raises(DeviceError, match="No RGB devices"):
+            controller.resize(12)
+
+
+class TestClose:
+    def test_close_delegates_to_backend(self, fake_backend: FakeBackend) -> None:
+        controller = RGBController(backend=fake_backend)
+        controller.close()
+        assert fake_backend.closed is True
+
+    def test_context_manager_closes(self, fake_backend: FakeBackend) -> None:
+        with RGBController(backend=fake_backend) as controller:
+            controller.apply("red")
+        assert fake_backend.closed is True
 
 
 class TestErrorHandling:

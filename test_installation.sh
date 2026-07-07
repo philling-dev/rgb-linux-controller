@@ -126,7 +126,7 @@ fi
 # OpenRGB device detection
 if command -v openrgb &> /dev/null; then
     if [[ $EUID -eq 0 ]]; then
-        rgb_devices=$(openrgb --list-devices 2>/dev/null | grep -c "^[0-9]:")
+        rgb_devices=$(openrgb --list-devices 2>/dev/null | grep -cE "^[0-9]+:")
         if [[ $rgb_devices -gt 0 ]]; then
             print_pass "OpenRGB detected $rgb_devices RGB device(s)"
         else

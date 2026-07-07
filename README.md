@@ -51,6 +51,14 @@ Any device supported by OpenRGB — most Corsair, ASUS Aura, MSI Mystic Light an
 gear. See [`docs/HARDWARE_GUIDE.md`](docs/HARDWARE_GUIDE.md). Got hardware not listed?
 [Open a hardware report](https://github.com/philling-dev/rgb-linux-controller/issues/new?template=hardware_report.md).
 
+> **How AIGO fans work here:** AIGO fans (AR12, DR12, Aurora, …) have no
+> software controller of their own. They plug into a small hub whose output is a
+> standard 5V 3-pin **ARGB (WS2812x)** cable that goes to your **motherboard's
+> ARGB header**. So OpenRGB controls them *through the motherboard RGB chip*
+> (ITE/Nuvoton) — they appear as the motherboard controller, not as an "AIGO"
+> device. To light them correctly in Direct mode, set the LED count with
+> `rgb-controller --leds N --kind motherboard`.
+
 ## Installation
 
 ### Quick install (Ubuntu / Mint / Pop!_OS)
@@ -175,6 +183,22 @@ just means confirming OpenRGB detects it and, if needed, extending `classify_dev
 `src/rgb_controller/backends.py` (with a test).
 
 ## Changelog
+
+### v2.1.0
+
+- Categorize devices by the OpenRGB **device type** (SDK), not name guessing —
+  fixes memory/GPU/cooler detection for G.Skill, Kingston, MSI, ASUS and more.
+- Validate the requested **mode** against each device and report the available
+  modes instead of failing opaquely.
+- Warn when a mode **ignores the color** (e.g. Rainbow) instead of falsely
+  reporting success.
+- New `--leds N [--zone Z]` to **resize ARGB zones** so fans wired through a
+  motherboard header (e.g. AIGO) light with the correct LED count.
+- Abort cleanly when the OpenRGB server drops mid-operation; close the SDK
+  connection; normalize CLI timeouts.
+- Harden `install.sh`: run the OpenRGB server as a non-root user, group-scoped
+  udev rules (not world-writable), a dedicated virtualenv, a robust GRUB
+  drop-in, and automatic I2C module loading (AMD/Intel).
 
 ### v2.0.0
 

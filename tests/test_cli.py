@@ -48,6 +48,32 @@ class TestApplyCommand:
     def test_no_matching_kind_returns_exit_1(self) -> None:
         assert cli.main(["red", "--kind", "gpu"]) == 1
 
+    def test_colorless_mode_warns_but_succeeds(self, capsys, patch_backend) -> None:
+        assert cli.main(["red", "--mode", "Rainbow"]) == 0
+        out = capsys.readouterr().out
+        assert "mode ignores color" in out
+
+
+class TestResizeCommand:
+    def test_leds_resizes_and_exits_zero(self, capsys, patch_backend) -> None:
+        assert cli.main(["--leds", "12"]) == 0
+        assert patch_backend.resizes == [(0, 0, 12), (1, 0, 12), (2, 0, 12)]
+        assert "resized" in capsys.readouterr().out
+
+    def test_leds_with_zone_and_kind(self, patch_backend) -> None:
+        assert cli.main(["--leds", "8", "--zone", "1", "--kind", "motherboard"]) == 0
+        assert patch_backend.resizes == [(2, 1, 8)]
+
+
+class TestBackendClosed:
+    def test_backend_closed_after_run(self, patch_backend) -> None:
+        cli.main(["blue"])
+        assert patch_backend.closed is True
+
+    def test_backend_closed_even_on_error(self, patch_backend) -> None:
+        cli.main(["bogus"])  # invalid color -> exit 2
+        assert patch_backend.closed is True
+
 
 class TestNoArgs:
     def test_prints_help_and_exits_zero(self, capsys) -> None:

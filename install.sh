@@ -119,27 +119,81 @@ backup_grub() {
 
 fix_acpi_conflict() {
     print_section "Fixing ACPI SMBus Conflicts"
-    
-    # Check if parameter already exists
-    if grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
-        print_success "ACPI parameter already configured"
+
+    # Already active in the running kernel? Nothing to do.
+    if grep -q "acpi_enforce_resources=lax" /proc/cmdline 2>/dev/null; then
+        print_success "ACPI parameter already active in kernel"
         return 0
     fi
-    
-    # Add ACPI parameter to GRUB
-    sed -i 's/GRUB_CMDLINE_LINUX=""/GRUB_CMDLINE_LINUX="acpi_enforce_resources=lax"/' /etc/default/grub
-    
-    # If the line was empty, try the other format
-    if ! grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
-        sed -i 's/GRUB_CMDLINE_LINUX="\(.*\)"/GRUB_CMDLINE_LINUX="\1 acpi_enforce_resources=lax"/' /etc/default/grub
+
+    # Use a GRUB drop-in instead of sed-editing /etc/default/grub. This is
+    # idempotent and robust against single/double quotes and the
+    # GRUB_CMDLINE_LINUX vs GRUB_CMDLINE_LINUX_DEFAULT distinction that broke
+    # the old sed approach on several distros.
+    local dropin="/etc/default/grub.d/99-rgb-linux-controller.cfg"
+    if [[ -d /etc/default/grub.d ]]; then
+        cat > "$dropin" << 'EOF'
+# Added by rgb-linux-controller: resolve ACPI SMBus conflict so OpenRGB can
+# access RGB memory over I2C/SMBus.
+GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX acpi_enforce_resources=lax"
+EOF
+        print_success "ACPI parameter added via GRUB drop-in ($dropin)"
+    elif ! grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
+        # Fallback for distros without grub.d: append to the existing value,
+        # handling both single and double quotes.
+        if grep -qE '^GRUB_CMDLINE_LINUX=' /etc/default/grub; then
+            sed -i -E \
+                's/^(GRUB_CMDLINE_LINUX=)"(.*)"/\1"\2 acpi_enforce_resources=lax"/; '\
+"s/^(GRUB_CMDLINE_LINUX=)'(.*)'/\\1'\\2 acpi_enforce_resources=lax'/" \
+                /etc/default/grub
+        else
+            echo 'GRUB_CMDLINE_LINUX="acpi_enforce_resources=lax"' >> /etc/default/grub
+        fi
+        print_success "ACPI parameter added to /etc/default/grub"
+    else
+        print_success "ACPI parameter already configured"
     fi
-    
-    # Update GRUB
-    update-grub
-    
-    print_success "ACPI SMBus conflict fix applied"
+
+    # Regenerate the GRUB config (command name varies by distro).
+    if command -v update-grub &> /dev/null; then
+        update-grub
+    elif command -v grub2-mkconfig &> /dev/null; then
+        grub2-mkconfig -o /boot/grub2/grub.cfg
+    else
+        print_warning "Could not find update-grub/grub2-mkconfig; regenerate GRUB manually"
+    fi
+
     print_warning "System reboot required for memory RGB detection"
-    log "ACPI parameter added to GRUB"
+    log "ACPI parameter configured for GRUB"
+}
+
+setup_i2c_modules() {
+    print_section "Loading I2C Kernel Modules"
+
+    # OpenRGB reaches RGB memory and some motherboard controllers over I2C/SMBus.
+    # i2c-dev is always required; the chipset driver depends on the CPU vendor.
+    local vendor chipset_module=""
+    vendor="$(grep -m1 -i 'vendor_id' /proc/cpuinfo | awk '{print $NF}')"
+    case "$vendor" in
+        *AMD*) chipset_module="i2c-piix4" ;;
+        *Intel*) chipset_module="i2c-i801" ;;
+        *) print_warning "Unknown CPU vendor; loading i2c-dev only" ;;
+    esac
+
+    modprobe i2c-dev 2>/dev/null || print_warning "Could not load i2c-dev now"
+    if [[ -n "$chipset_module" ]]; then
+        modprobe "$chipset_module" 2>/dev/null \
+            || print_warning "Could not load $chipset_module now (may load after reboot)"
+    fi
+
+    # Persist across reboots.
+    {
+        echo "i2c-dev"
+        [[ -n "$chipset_module" ]] && echo "$chipset_module"
+    } > /etc/modules-load.d/rgb-i2c.conf
+
+    print_success "I2C modules configured (i2c-dev${chipset_module:+, $chipset_module})"
+    log "I2C modules set up: i2c-dev $chipset_module"
 }
 
 install_system_dependencies() {
@@ -226,42 +280,75 @@ detect_rgb_hardware() {
 install_rgb_controller() {
     print_section "Installing RGB Controller Package"
 
-    # Install the Python package from this repository. --break-system-packages
-    # keeps it working on PEP 668 "externally managed" distros (Ubuntu 23.04+).
+    # Install into a dedicated virtualenv instead of polluting the system
+    # Python (avoids PEP 668 "externally managed" errors and apt conflicts).
+    local venv="$INSTALL_DIR/venv"
+    echo "Creating virtualenv at $venv..."
+    if ! python3 -m venv "$venv"; then
+        print_error "Failed to create virtualenv (is python3-venv installed?)"
+        exit 1
+    fi
+
     echo "Installing rgb-linux-controller (and openrgb-python SDK)..."
-    if pip3 install --break-system-packages "$REPO_DIR" 2>/dev/null \
-        || pip3 install "$REPO_DIR"; then
-        print_success "Python package installed (provides 'rgb-controller')"
+    if "$venv/bin/pip" install --quiet --upgrade pip \
+        && "$venv/bin/pip" install --quiet "$REPO_DIR"; then
+        print_success "Python package installed into venv"
     else
         print_error "Failed to install the Python package"
         exit 1
     fi
 
-    # Confirm the console script is reachable.
+    # Expose the console script system-wide via a symlink.
+    ln -sf "$venv/bin/rgb-controller" /usr/local/bin/rgb-controller
+
     if command -v rgb-controller &> /dev/null; then
         print_success "'rgb-controller' command available"
     else
-        print_warning "'rgb-controller' not on PATH; try: python3 -m rgb_controller.cli"
+        print_warning "'rgb-controller' not on PATH; add /usr/local/bin"
     fi
 
-    log "RGB Controller package installed"
+    log "RGB Controller package installed into $venv"
 }
 
 install_openrgb_service() {
     print_section "Enabling OpenRGB SDK Server"
 
-    # A background OpenRGB server lets rgb-controller use the fast SDK path
-    # instead of spawning the binary on every call.
-    cat > /etc/systemd/system/openrgb-server.service << 'EOF'
+    # Run the server as a dedicated unprivileged system user in the hardware
+    # access groups, rather than as root. The udev rules from setup_permissions
+    # grant this user I2C/HID access (group-scoped, not world-writable), which
+    # is a much smaller attack surface than a root server on an unauthenticated
+    # TCP socket.
+    local svc_user="openrgb"
+    if ! getent passwd "$svc_user" > /dev/null 2>&1; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin "$svc_user" \
+            2>/dev/null || true
+    fi
+    # Add to the groups that own the hardware nodes (created if missing).
+    for grp in i2c plugdev; do
+        getent group "$grp" > /dev/null 2>&1 || groupadd --system "$grp"
+        usermod -a -G "$grp" "$svc_user" 2>/dev/null || true
+    done
+
+    local openrgb_bin
+    openrgb_bin="$(command -v openrgb || echo /usr/bin/openrgb)"
+
+    cat > /etc/systemd/system/openrgb-server.service << EOF
 [Unit]
 Description=OpenRGB SDK Server
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/openrgb --server --server-host 127.0.0.1 --server-port 6742
+User=$svc_user
+SupplementaryGroups=i2c plugdev
+ExecStart=$openrgb_bin --server --server-host 127.0.0.1 --server-port 6742
 Restart=on-failure
 RestartSec=3
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
@@ -269,12 +356,13 @@ EOF
 
     systemctl daemon-reload
     if systemctl enable --now openrgb-server.service 2>/dev/null; then
-        print_success "openrgb-server service enabled and started"
+        print_success "openrgb-server service enabled (runs as '$svc_user', not root)"
     else
         print_warning "Could not start openrgb-server now (will start after reboot)"
     fi
+    print_warning "If some devices need root SMBus access, run the server manually with sudo"
 
-    log "OpenRGB SDK server service configured"
+    log "OpenRGB SDK server service configured (user=$svc_user)"
 }
 
 create_desktop_entry() {
@@ -312,8 +400,9 @@ sudo rgb-controller red
 sudo rgb-controller blue --mode Breathing
 sudo rgb-controller "#FF6600"
 
-# Advanced usage
-sudo rgb-controller purple --mode "Rainbow Wave"
+# Target only one category, or set ARGB LED count (fans on a header)
+sudo rgb-controller purple --kind memory
+sudo rgb-controller --leds 12 --kind motherboard
 ```
 
 ## Supported Colors
@@ -321,7 +410,8 @@ red, green, blue, white, purple, yellow, cyan, orange, pink, off
 Or use hex codes: #FF0000, #00FF00, #0000FF
 
 ## Supported Modes
-Static, Breathing, Rainbow Wave, Color Pulse, Color Shift
+Modes depend on the device. Common ones: Direct, Static, Breathing, Rainbow.
+Use `rgb-controller --list` and check OpenRGB for the exact mode names.
 
 ## Troubleshooting
 
@@ -343,24 +433,30 @@ EOF
 
 setup_permissions() {
     print_section "Setting Up Permissions"
-    
-    # Add user to i2c group if exists
-    if getent group i2c > /dev/null 2>&1; then
-        if [[ -n "$SUDO_USER" ]]; then
-            usermod -a -G i2c "$SUDO_USER"
-            print_success "User added to i2c group"
-        fi
+
+    # Ensure the hardware-access groups exist, then add the invoking user so
+    # they can talk to RGB devices without root.
+    for grp in i2c plugdev; do
+        getent group "$grp" > /dev/null 2>&1 || groupadd --system "$grp"
+    done
+    if [[ -n "$SUDO_USER" ]]; then
+        usermod -a -G i2c,plugdev "$SUDO_USER"
+        print_success "User '$SUDO_USER' added to i2c and plugdev groups"
     fi
-    
-    # Set permissions for hidraw devices
-    cat > /etc/udev/rules.d/99-rgb-permissions.rules << EOF
-# RGB Controller permissions
-KERNEL=="hidraw*", SUBSYSTEM=="hidraw", MODE="0666"
-SUBSYSTEM=="i2c-dev", MODE="0666"
+
+    # Grant group-scoped access (0660) instead of world-writable (0666).
+    # World-writable I2C/HID lets any local process write to RAM SPD EEPROMs
+    # and RGB controllers — a real risk. Scope it to the i2c/plugdev groups.
+    cat > /etc/udev/rules.d/99-rgb-permissions.rules << 'EOF'
+# RGB Controller permissions (group-scoped, not world-writable)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", GROUP="plugdev", MODE="0660"
+SUBSYSTEM=="i2c-dev", GROUP="i2c", MODE="0660"
 EOF
-    
+
     udevadm control --reload-rules
-    
+    udevadm trigger 2>/dev/null || true
+
+    print_warning "Log out and back in for group membership to take effect"
     print_success "Permissions configured"
     log "Permissions and udev rules configured"
 }
@@ -382,7 +478,7 @@ run_system_test() {
         echo "OpenRGB installed"
         
         # Quick device count
-        device_count=$(openrgb --list-devices 2>/dev/null | grep -c "^[0-9]:" || echo "0")
+        device_count=$(openrgb --list-devices 2>/dev/null | grep -cE "^[0-9]+:" || echo "0")
         echo "Detected $device_count RGB device(s)"
         
         if [[ $device_count -eq 0 ]]; then
@@ -442,13 +538,14 @@ main() {
     backup_grub
     fix_acpi_conflict
     install_system_dependencies
+    setup_i2c_modules
     install_openrgb
     detect_rgb_hardware
     install_rgb_controller
+    setup_permissions
     install_openrgb_service
     create_desktop_entry
     create_documentation
-    setup_permissions
     run_system_test
     cleanup
     print_final_instructions

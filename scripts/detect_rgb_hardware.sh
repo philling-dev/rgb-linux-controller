@@ -99,9 +99,9 @@ lsmod | grep -E "(hid|usb)"
 echo ""
 echo "7. DISPOSITIVOS HID (HUMAN INTERFACE DEVICE)"
 echo "-----------------------------------------------"
-if [ -d "/dev/hidraw*" ]; then
+if ls /dev/hidraw* &> /dev/null; then
     echo "Dispositivos HID raw encontrados:"
-    ls -la /dev/hidraw* 2>/dev/null || echo "Nenhum dispositivo hidraw encontrado"
+    ls -la /dev/hidraw*
 else
     echo "Nenhum dispositivo HID raw encontrado"
 fi
