@@ -3,7 +3,7 @@
 # RGB Linux Controller - Installation Test
 # Tests the complete installation and functionality
 
-echo "🧪 RGB Linux Controller - Installation Test"
+echo "RGB Linux Controller - Installation Test"
 echo "============================================="
 
 # Colors for output
@@ -18,15 +18,15 @@ print_test() {
 }
 
 print_pass() {
-    echo -e "${GREEN}✅ PASS: $1${NC}"
+    echo -e "${GREEN}PASS: $1${NC}"
 }
 
 print_fail() {
-    echo -e "${RED}❌ FAIL: $1${NC}"
+    echo -e "${RED}FAIL: $1${NC}"
 }
 
 print_warn() {
-    echo -e "${YELLOW}⚠️  WARN: $1${NC}"
+    echo -e "${YELLOW}WARN: $1${NC}"
 }
 
 # Test 1: Check if running as root
@@ -203,34 +203,34 @@ fi
 
 # Summary
 echo ""
-echo "🏁 Test Summary"
+echo "Test Summary"
 echo "==============="
 
 # Count passed tests (simple heuristic)
 if command -v openrgb &> /dev/null && command -v liquidctl &> /dev/null && command -v i2cdetect &> /dev/null; then
-    echo "✅ Core dependencies: INSTALLED"
+    echo "Core dependencies: INSTALLED"
 else
-    echo "❌ Core dependencies: MISSING"
+    echo "Core dependencies: MISSING"
 fi
 
 if grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
-    echo "✅ ACPI configuration: CONFIGURED"
+    echo "ACPI configuration: CONFIGURED"
 else
-    echo "❌ ACPI configuration: MISSING"
+    echo "ACPI configuration: MISSING"
 fi
 
 if command -v rgb-controller &> /dev/null; then
-    echo "✅ RGB Controller: INSTALLED"
+    echo "RGB Controller: INSTALLED"
 else
-    echo "❌ RGB Controller: MISSING"
+    echo "RGB Controller: MISSING"
 fi
 
 echo ""
-echo "💡 Next steps:"
+echo "Next steps:"
 echo "   1. If ACPI shows MISSING: Run installer script"
 echo "   2. If tests show MISSING: Reboot system"  
 echo "   3. If everything shows OK: Try 'sudo rgb-controller blue'"
 
 echo ""
-echo "📋 For installation: curl -fsSL [URL] | sudo bash"
-echo "🆘 For help: Create issue with this test output"
+echo "For installation: curl -fsSL [URL] | sudo bash"
+echo "For help: Create issue with this test output"

@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing to RGB Linux Controller! This document provides guidelines for contributing to the project.
 
-## 🚀 Quick Start
+## Quick Start
 
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/amazing-feature`
@@ -12,29 +12,29 @@ Thank you for your interest in contributing to RGB Linux Controller! This docume
 6. Push to your branch: `git push origin feature/amazing-feature`
 7. Open a Pull Request
 
-## 🎯 Types of Contributions
+## Types of Contributions
 
-### 🔧 Hardware Support
+### Hardware Support
 - Adding support for new RGB devices
 - Improving existing device protocols
 - Hardware compatibility testing
 
-### 🐛 Bug Fixes
+### Bug Fixes
 - Fixing device detection issues
 - Resolving permission problems
 - Correcting installation scripts
 
-### 📚 Documentation
+### Documentation
 - Improving setup guides
 - Adding troubleshooting steps
 - Hardware compatibility lists
 
-### ✨ Features
+### Features
 - New RGB effects
 - Better user interfaces
 - Performance improvements
 
-## 🧪 Testing Guidelines
+## Testing Guidelines
 
 ### Hardware Testing
 Before submitting hardware support:
@@ -68,7 +68,7 @@ rgb-controller --list      # device detection
 rgb-controller blue        # device control
 ```
 
-## 📝 Hardware Support Submission
+## Hardware Support Submission
 
 When adding new hardware support, include:
 
@@ -99,7 +99,7 @@ so we can track compatibility and, if useful, add a category mapping.
 - Test multiple modes/colors
 - Document any limitations
 
-## 🎨 Code Style
+## Code Style
 
 ### Python
 - Follow PEP 8 (run `black` and `flake8`)
@@ -141,7 +141,7 @@ detect_hardware() {
 }
 ```
 
-## 🗂️ File Organization
+## File Organization
 
 ```
 src/rgb_controller/
@@ -153,7 +153,7 @@ src/rgb_controller/
 tests/               # pytest suite mirroring each module above
 ```
 
-## 🐛 Bug Reports
+## Bug Reports
 
 When reporting bugs, include:
 
@@ -187,7 +187,7 @@ lsusb | grep -i rgb
 - Expected vs actual behavior
 - Screenshots if relevant
 
-## 📋 Pull Request Checklist
+## Pull Request Checklist
 
 - [ ] Code follows project style guidelines
 - [ ] Changes are tested on target hardware
@@ -196,7 +196,7 @@ lsusb | grep -i rgb
 - [ ] No sensitive information in commits
 - [ ] Hardware compatibility is documented
 
-## 🎪 New Feature Proposals
+## New Feature Proposals
 
 For major features, please:
 
@@ -205,17 +205,17 @@ For major features, please:
 3. Consider backward compatibility
 4. Plan testing approach
 
-## 📞 Getting Help
+## Getting Help
 
 - **Issues**: Use GitHub issues for bugs and feature requests
 - **Discussions**: Use GitHub discussions for questions
 - **Email**: Contact maintainer for sensitive issues
 
-## 🏆 Recognition
+## Recognition
 
 Contributors will be recognized in:
 - README.md contributors section
 - Release notes
 - Project documentation
 
-Thank you for helping make RGB control accessible on Linux! 🌈
+Thank you for helping make RGB control accessible on Linux!

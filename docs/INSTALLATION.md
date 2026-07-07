@@ -1,6 +1,6 @@
 # Installation Guide
 
-## 🚀 Quick Installation (Recommended)
+## Quick Installation (Recommended)
 
 ### One-line Install
 ```bash
@@ -8,15 +8,15 @@ curl -fsSL https://raw.githubusercontent.com/philling-dev/rgb-linux-controller/m
 ```
 
 This will automatically:
-- ✅ Install all dependencies (OpenRGB, liquidctl, i2c-tools)
-- ✅ Fix ACPI SMBus conflicts
-- ✅ Configure system permissions
-- ✅ Set up RGB controller scripts
-- ✅ Create desktop shortcuts
+- Install all dependencies (OpenRGB, liquidctl, i2c-tools)
+- Fix ACPI SMBus conflicts
+- Configure system permissions
+- Set up RGB controller scripts
+- Create desktop shortcuts
 
-**⚠️ Reboot required after installation for full RGB memory support**
+**Reboot required after installation for full RGB memory support**
 
-## 📋 System Requirements
+## System Requirements
 
 ### Supported Distributions
 - Ubuntu 20.04 LTS or newer
@@ -34,7 +34,7 @@ This will automatically:
 - Root/sudo privileges required
 - Internet connection for downloading dependencies
 
-## 🛠️ Manual Installation
+## Manual Installation
 
 ### Step 1: Download
 ```bash
@@ -57,7 +57,7 @@ sudo ./install.sh
 sudo reboot
 ```
 
-## 🔧 Advanced Installation
+## Advanced Installation
 
 ### Custom Installation Directory
 ```bash
@@ -85,7 +85,7 @@ sudo dpkg -i openrgb_0.9_amd64_bookworm_b5f46e3.deb
 sudo apt-get install -f
 ```
 
-## 🧪 Installation Testing
+## Installation Testing
 
 ### Verify Installation
 ```bash
@@ -101,14 +101,14 @@ sudo rgb-controller blue
 
 ### Expected Output
 ```
-🌈 RGB DEVICES DETECTED
+RGB DEVICES DETECTED
 ========================================
-💾 Memory Device 0: Corsair Vengeance Pro RGB
-💾 Memory Device 1: Corsair Vengeance Pro RGB  
-🔧 Motherboard Device 2: B550M AORUS ELITE
+Memory Device 0: Corsair Vengeance Pro RGB
+Memory Device 1: Corsair Vengeance Pro RGB  
+Motherboard Device 2: B550M AORUS ELITE
 ```
 
-## 🔍 Installation Logs
+## Installation Logs
 
 ### Check Installation Status
 ```bash
@@ -128,7 +128,7 @@ grep "acpi_enforce_resources=lax" /etc/default/grub
 grep "acpi_enforce_resources=lax" /proc/cmdline
 ```
 
-## ⚠️ Common Installation Issues
+## Common Installation Issues
 
 ### OpenRGB Download Fails
 ```bash
@@ -162,7 +162,7 @@ sudo apt update
 sudo apt install i2c-tools python3-smbus liquidctl
 ```
 
-## 🔄 Post-Installation Setup
+## Post-Installation Setup
 
 ### 1. Reboot System
 ```bash
@@ -187,7 +187,7 @@ sudo rgb-controller blue --mode Breathing
 echo "@rgb-controller blue" >> ~/.config/autostart/rgb-controller.desktop
 ```
 
-## 🗑️ Uninstallation
+## Uninstallation
 
 ### Complete Removal
 ```bash
@@ -214,7 +214,7 @@ If you want to keep OpenRGB for manual use:
 openrgb --list-devices
 ```
 
-## 🆘 Getting Help
+## Getting Help
 
 ### Before Reporting Issues
 

@@ -1,61 +1,61 @@
 # Hardware Compatibility Guide
 
-## 🎯 Fully Supported Hardware
+## Fully Supported Hardware
 
 These devices have been thoroughly tested and work perfectly:
 
-### 💾 Memory Modules
+### Memory Modules
 
-#### ✅ Corsair Vengeance RGB Pro DDR4
+#### Corsair Vengeance RGB Pro DDR4
 - **Models**: CMWX16GC3600C18W2D, CMWX16GD3600C18W2D
 - **Speeds**: DDR4-3600, DDR4-3200, DDR4-2666
 - **Capacity**: 8GB, 16GB, 32GB modules
 - **Detection**: I2C addresses 0x5A, 0x5B
 - **Effects**: All RGB modes supported
 
-### 🌪️ RGB Fans
+### RGB Fans
 
-#### ✅ AIGO RGB Fans
+#### AIGO RGB Fans
 - **Models**: 120mm RGB fans (9-pack tested)
 - **Connection**: Via motherboard RGB headers
 - **Control**: Through motherboard RGB controller
 - **Effects**: Static, Breathing, Rainbow, Custom
 
-### 🔧 Motherboards
+### Motherboards
 
-#### ✅ Gigabyte B550M AORUS ELITE
+#### Gigabyte B550M AORUS ELITE
 - **Controller**: IT5702-GIGABYTE V2.0.10.0
 - **Interface**: HID (/dev/hidraw5)
 - **RGB Zones**: D_LED1 Bottom, D_LED2 Top, Motherboard
 - **Compatible**: AIGO fans, RGB strips, other RGB peripherals
 
-#### ✅ Gigabyte X570 AORUS Series
+#### Gigabyte X570 AORUS Series
 - **Models**: X570 AORUS ELITE, X570 AORUS PRO
 - **Controller**: IT5702 variants
 - **Status**: Community tested
 
-## 🧪 Community Tested Hardware
+## Community Tested Hardware
 
 These devices work according to community reports:
 
-### 💾 Memory Modules
+### Memory Modules
 - **Corsair Vengeance RGB Pro DDR5** - Working (limited testing)
 - **Corsair Dominator Platinum RGB** - Partial support
 - **G.Skill Trident Z RGB** - OpenRGB native support
 
-### 🌪️ RGB Fans
+### RGB Fans
 - **Corsair iCUE RGB fans** - Via liquidctl
 - **Thermaltake RGB fans** - Via motherboard
 - **Cooler Master RGB fans** - OpenRGB compatible
 
-### 🔧 Motherboards
+### Motherboards
 - **ASUS ROG Strix B550** - OpenRGB compatible
 - **MSI B550 Tomahawk** - Partial RGB support
 - **ASRock B550M Pro4** - Basic RGB functionality
 
-## ❓ Detection Process
+## Detection Process
 
-### 🔍 Automatic Hardware Detection
+### Automatic Hardware Detection
 
 The installer automatically detects:
 
@@ -70,10 +70,10 @@ sudo i2cdetect -y -r 0
 openrgb --list-devices
 ```
 
-### 📊 Detection Results Example
+### Detection Results Example
 
 ```
-🔍 Hardware Detection Results:
+Hardware Detection Results:
 USB RGB Controllers:
 - ID 048d:5702 ITE RGB LED Controller
 - ID 3633:0004 DeepCool AK500S-DIGITAL
@@ -88,7 +88,7 @@ OpenRGB Devices:
 - Device 2: B550M AORUS ELITE
 ```
 
-## 🛠️ Manual Hardware Configuration
+## Manual Hardware Configuration
 
 ### Adding New Memory Modules
 
@@ -130,7 +130,7 @@ sudo udevadm info /dev/hidraw*
 sudo openrgb --device [N] --mode static --color FF0000
 ```
 
-## 🔧 Hardware-Specific Setup
+## Hardware-Specific Setup
 
 ### Corsair Memory Setup
 
@@ -172,7 +172,7 @@ sudo openrgb --list-devices | grep -i motherboard
 ### Gigabyte Motherboard Setup
 
 #### BIOS Settings
-1. **Advanced** → **Peripherals** → **RGB Fusion**
+1. **Advanced** **Peripherals** **RGB Fusion**
 2. Set to **Enabled** or **Generic** mode
 3. Disable **RGB Software Control** 
 
@@ -185,7 +185,7 @@ ls -la /dev/hidraw*
 sudo openrgb --device [motherboard_id] --color 0000FF
 ```
 
-## ⚠️ Known Issues & Workarounds
+## Known Issues & Workarounds
 
 ### Memory RGB Not Detected
 
@@ -234,7 +234,7 @@ sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
 
-## 🆕 Adding New Hardware Support
+## Adding New Hardware Support
 
 ### Contribute Your Hardware
 
@@ -269,19 +269,19 @@ sudo openrgb --list-devices
 pip install -e ".[dev]" && pytest
 ```
 
-## 📊 Hardware Database
+## Hardware Database
 
 Submit your hardware configuration to help others:
 
 | Component | Model | Status | Contributor | Notes |
 |-----------|-------|--------|-------------|-------|
-| Memory | Corsair Vengeance RGB Pro DDR4 | ✅ Working | @guilherme | All modes |
-| Fans | AIGO 120mm RGB 9-pack | ✅ Working | @guilherme | Via motherboard |
-| Motherboard | Gigabyte B550M AORUS ELITE | ✅ Working | @guilherme | Full support |
+| Memory | Corsair Vengeance RGB Pro DDR4 | Working | @guilherme | All modes |
+| Fans | AIGO 120mm RGB 9-pack | Working | @guilherme | Via motherboard |
+| Motherboard | Gigabyte B550M AORUS ELITE | Working | @guilherme | Full support |
 
 **Add your hardware**: [Submit Issue](https://github.com/philling-dev/rgb-linux-controller/issues/new?template=hardware_report.md)
 
-## 🔗 Related Projects
+## Related Projects
 
 - **[OpenRGB](https://openrgb.org/)** - Core RGB device support
 - **[liquidctl](https://github.com/liquidctl/liquidctl)** - Liquid cooling and RGB

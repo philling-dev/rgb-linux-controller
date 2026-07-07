@@ -51,15 +51,15 @@ print_section() {
 }
 
 print_success() {
-    echo -e "${GREEN}✅ $1${NC}"
+    echo -e "${GREEN}$1${NC}"
 }
 
 print_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
+    echo -e "${YELLOW}$1${NC}"
 }
 
 print_error() {
-    echo -e "${RED}❌ $1${NC}"
+    echo -e "${RED}$1${NC}"
 }
 
 check_root() {
@@ -205,15 +205,15 @@ detect_rgb_hardware() {
     echo "Scanning for RGB devices..."
     
     # Detect USB devices
-    echo "🔍 USB RGB Controllers:"
+    echo "USB RGB Controllers:"
     lsusb | grep -i -E "(rgb|led|corsair|aigo|cooler|deep|ite|gigabyte)" || echo "  None detected"
     
     # Detect I2C devices
-    echo -e "\n🔍 I2C Devices:"
+    echo -e "\nI2C Devices:"
     i2cdetect -l | head -5
     
     # Test OpenRGB detection
-    echo -e "\n🔍 OpenRGB Device Detection:"
+    echo -e "\nOpenRGB Device Detection:"
     if command -v openrgb &> /dev/null; then
         openrgb --list-devices 2>/dev/null | grep -E "^[0-9]+:" || echo "  Run after reboot for full detection"
     else
@@ -331,10 +331,10 @@ If devices are not detected:
 3. Run: sudo openrgb --list-devices
 
 ## Hardware Compatibility
-- ✅ Corsair Vengeance RGB Memory
-- ✅ AIGO RGB Fans 
-- ✅ Gigabyte AORUS motherboards
-- ✅ Most OpenRGB compatible devices
+- Corsair Vengeance RGB Memory
+- AIGO RGB Fans 
+- Gigabyte AORUS motherboards
+- Most OpenRGB compatible devices
 EOF
     
     print_success "Documentation created"
@@ -372,31 +372,31 @@ run_system_test() {
     
     # Test I2C
     if command -v i2cdetect &> /dev/null; then
-        echo "✅ I2C tools available"
+        echo "I2C tools available"
     else
-        echo "❌ I2C tools missing"
+        echo "I2C tools missing"
     fi
     
     # Test OpenRGB
     if command -v openrgb &> /dev/null; then
-        echo "✅ OpenRGB installed"
+        echo "OpenRGB installed"
         
         # Quick device count
         device_count=$(openrgb --list-devices 2>/dev/null | grep -c "^[0-9]:" || echo "0")
-        echo "📊 Detected $device_count RGB device(s)"
+        echo "Detected $device_count RGB device(s)"
         
         if [[ $device_count -eq 0 ]]; then
             print_warning "No devices detected - reboot may be required"
         fi
     else
-        echo "❌ OpenRGB not found"
+        echo "OpenRGB not found"
     fi
     
     # Test RGB Controller
     if command -v rgb-controller &> /dev/null; then
-        echo "✅ RGB Controller command installed"
+        echo "RGB Controller command installed"
     else
-        echo "❌ RGB Controller command missing"
+        echo "RGB Controller command missing"
     fi
 
     log "System test completed"
@@ -418,16 +418,16 @@ print_final_instructions() {
     echo "╚══════════════════════════════════════════════════════════════╝"
     echo -e "${NC}"
     
-    echo -e "${YELLOW}🔄 IMPORTANT: Please reboot your system now for full RGB support${NC}"
+    echo -e "${YELLOW}IMPORTANT: Please reboot your system now for full RGB support${NC}"
     echo ""
     echo "After reboot, test with:"
     echo "  sudo rgb-controller --list"
     echo "  sudo rgb-controller blue"
     echo ""
-    echo "📚 Documentation: $INSTALL_DIR/README.md"
-    echo "📝 Log file: $LOG_FILE"
+    echo "Documentation: $INSTALL_DIR/README.md"
+    echo "Log file: $LOG_FILE"
     echo ""
-    echo -e "${CYAN}🎉 Enjoy your RGB Linux setup!${NC}"
+    echo -e "${CYAN}Enjoy your RGB Linux setup!${NC}"
 }
 
 # Main installation flow
