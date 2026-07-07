@@ -36,7 +36,8 @@ sudo openrgb --list-devices
 
 ## Working Status
 
-- [ ] Device detected automatically
+- [ ] Device detected automatically (`rgb-controller --list`)
+- [ ] Categorized correctly (memory / motherboard / cooler / ...)
 - [ ] RGB control works
 - [ ] All modes/effects work
 - [ ] Installation was successful
@@ -57,6 +58,7 @@ Describe any problems:
 # Installation log
 sudo tail -50 /var/log/rgb-linux-installer.log
 
-# RGB controller test
-sudo rgb-controller --list
+# RGB controller test (SDK path, then binary fallback)
+rgb-controller --list
+rgb-controller --list --no-sdk
 ```
