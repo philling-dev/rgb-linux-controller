@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rgb-linux-controller"
+version = "2.0.0"
+description = "Robust RGB hardware control for Linux, built on the OpenRGB SDK"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.7"
+authors = [{ name = "Guilherme Campos", email = "guicampos1992@gmail.com" }]
+keywords = ["linux", "rgb", "openrgb", "corsair", "aigo", "gigabyte", "lighting"]
+
+dependencies = [
+    "openrgb-python>=0.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "black>=22.0",
+    "flake8>=4.0",
+]
+
+[project.scripts]
+rgb-controller = "rgb_controller.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/philling-dev/rgb-linux-controller"
+Issues = "https://github.com/philling-dev/rgb-linux-controller/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

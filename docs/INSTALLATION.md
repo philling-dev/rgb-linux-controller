@@ -4,7 +4,7 @@
 
 ### One-line Install
 ```bash
-curl -fsSL https://raw.githubusercontent.com/[username]/rgb-linux-controller/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/philling-dev/rgb-linux-controller/main/install.sh | sudo bash
 ```
 
 This will automatically:
@@ -38,7 +38,7 @@ This will automatically:
 
 ### Step 1: Download
 ```bash
-git clone https://github.com/[username]/rgb-linux-controller.git
+git clone https://github.com/philling-dev/rgb-linux-controller.git
 cd rgb-linux-controller
 ```
 
@@ -73,7 +73,7 @@ sudo ./install.sh
 
 ### Development Installation
 ```bash
-git clone https://github.com/[username]/rgb-linux-controller.git
+git clone https://github.com/philling-dev/rgb-linux-controller.git
 cd rgb-linux-controller
 sudo apt install python3-dev python3-pip i2c-tools
 pip3 install -r requirements.txt

@@ -48,10 +48,15 @@ echo "Custom hex color..."
 rgb-controller "#FF6600"  # Orange
 sleep 3
 
-echo "Rainbow wave effect..."
-rgb-controller rainbow --mode "Rainbow Wave"
+echo "Rainbow wave effect (color is ignored for this mode)..."
+rgb-controller blue --mode "Rainbow Wave"
 sleep 5
 
 echo ""
+echo "🎯 Targeting a single category (memory only)..."
+rgb-controller green --kind memory
+sleep 3
+
+echo ""
 echo "🎉 Demo complete! Use 'rgb-controller --help' for more options."
-echo "💡 Try: rgb-controller [color] --mode [effect]"
+echo "💡 Try: rgb-controller [color] --mode [effect] --kind [category]"

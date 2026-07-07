@@ -1,0 +1,4 @@
+# Normalize line endings — this is a Linux project.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

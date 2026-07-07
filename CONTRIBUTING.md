@@ -45,16 +45,27 @@ Before submitting hardware support:
 4. Test with different RGB modes
 
 ### Code Testing
+Every code change must ship with unit tests. The suite mocks all hardware, so
+it runs anywhere without an OpenRGB server or RGB devices:
+
 ```bash
-# Run detection tests
-sudo python3 src/detection/test_protocols.py
+# Install the package with dev tooling
+pip install -e ".[dev]"
 
-# Test installation script
-sudo ./install_rgb_linux.sh
+# Run the full unit-test suite
+pytest
 
-# Verify device control
-sudo rgb-controller --list
-sudo rgb-controller blue
+# Format and lint before opening a PR
+black src tests
+flake8 src tests
+```
+
+Then verify against real hardware when possible:
+
+```bash
+sudo ./install.sh          # test the installer
+rgb-controller --list      # device detection
+rgb-controller blue        # device control
 ```
 
 ## 📝 Hardware Support Submission
@@ -74,14 +85,14 @@ uname -a
 ```
 
 ### 2. Detection Code
-- Add detection logic to `src/detection/`
-- Update hardware database
-- Include fallback methods
+Most devices work out of the box through OpenRGB. If a device needs a new
+category, extend `classify_device()` in `src/rgb_controller/backends.py` and add
+a matching case to `TestClassifyDevice` in `tests/test_backends.py`.
 
 ### 3. Protocol Implementation
-- Implement in `src/protocols/`
-- Document command structure
-- Add error handling
+Device protocols live in OpenRGB itself — if your device isn't detected, the fix
+usually belongs upstream in [OpenRGB](https://openrgb.org/). Open an issue here
+so we can track compatibility and, if useful, add a category mapping.
 
 ### 4. Testing Results
 - Provide before/after photos
@@ -91,25 +102,25 @@ uname -a
 ## 🎨 Code Style
 
 ### Python
-- Follow PEP 8
-- Use meaningful variable names
-- Add docstrings for functions
-- Handle exceptions properly
+- Follow PEP 8 (run `black` and `flake8`)
+- Type hints on every function
+- Docstrings on public functions
+- Raise the typed exceptions from `errors.py` instead of bare `Exception`
 
 ```python
-def detect_corsair_memory():
-    """
-    Detect Corsair RGB memory modules via I2C scan.
-    
+def classify_device(name: str) -> str:
+    """Map a raw OpenRGB device name to a coarse category.
+
+    Args:
+        name: The device name reported by OpenRGB.
+
     Returns:
-        list: Detected memory modules with addresses
+        One of "memory", "motherboard", "cooler", ... or "other".
     """
-    try:
-        # Implementation
-        pass
-    except Exception as e:
-        log_error(f"Memory detection failed: {e}")
-        return []
+    lowered = name.lower()
+    if "dram" in lowered or "vengeance" in lowered:
+        return "memory"
+    return "other"
 ```
 
 ### Shell Scripts
@@ -133,23 +144,13 @@ detect_hardware() {
 ## 🗂️ File Organization
 
 ```
-src/
-├── controllers/           # Device-specific controllers
-│   ├── corsair.py        # Corsair memory/devices
-│   ├── aigo.py           # AIGO fans
-│   └── gigabyte.py       # Gigabyte motherboards
-├── detection/            # Hardware detection
-│   ├── i2c_scanner.py    # I2C device detection
-│   ├── usb_scanner.py    # USB device detection
-│   └── auto_detect.py    # Main detection logic
-├── protocols/            # Communication protocols
-│   ├── i2c_protocol.py   # I2C communication
-│   ├── hid_protocol.py   # HID communication
-│   └── openrgb_proto.py  # OpenRGB integration
-└── utils/                # Utility functions
-    ├── colors.py         # Color conversion
-    ├── logging.py        # Logging utilities
-    └── permissions.py    # Permission handling
+src/rgb_controller/
+├── cli.py           # Command-line entry point (rgb-controller)
+├── controller.py    # High-level orchestration (RGBController)
+├── backends.py      # SDK + CLI backends and device classification
+├── colors.py        # Color parsing (named + hex)
+└── errors.py        # Typed exceptions
+tests/               # pytest suite mirroring each module above
 ```
 
 ## 🐛 Bug Reports

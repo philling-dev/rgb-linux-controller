@@ -106,11 +106,9 @@ sudo i2cdetect -y -r 0
 sudo i2cget -y 0 0x5A  # Should return a value
 ```
 
-4. **Add to configuration** (if needed):
-```python
-# Add to src/detection/memory_scanner.py
-CORSAIR_ADDRESSES = [0x5A, 0x5B, 0x5C, 0x5D]  # Add your address
-```
+4. **Let OpenRGB handle it**: memory address scanning is done by OpenRGB. If
+   `sudo openrgb --list-devices` sees your modules but `rgb-controller` labels
+   them wrong, extend `classify_device()` in `src/rgb_controller/backends.py`.
 
 ### Adding New Motherboards
 
@@ -263,14 +261,12 @@ sudo ./scripts/detect_hardware.sh > detection_log.txt
 For developers adding new hardware:
 
 ```bash
-# Test I2C communication
-sudo python3 src/detection/test_protocols.py
+# Inspect what the OS and OpenRGB see
+sudo ./scripts/detect_rgb_hardware.sh
+sudo openrgb --list-devices
 
-# Test USB/HID detection  
-sudo python3 src/detection/usb_scanner.py
-
-# Test OpenRGB integration
-sudo python3 src/openrgb_integration.py
+# Run the unit-test suite (hardware mocked)
+pip install -e ".[dev]" && pytest
 ```
 
 ## 📊 Hardware Database
@@ -283,7 +279,7 @@ Submit your hardware configuration to help others:
 | Fans | AIGO 120mm RGB 9-pack | ✅ Working | @guilherme | Via motherboard |
 | Motherboard | Gigabyte B550M AORUS ELITE | ✅ Working | @guilherme | Full support |
 
-**Add your hardware**: [Submit Issue](https://github.com/[username]/rgb-linux-controller/issues/new?template=hardware_report.md)
+**Add your hardware**: [Submit Issue](https://github.com/philling-dev/rgb-linux-controller/issues/new?template=hardware_report.md)
 
 ## 🔗 Related Projects
 

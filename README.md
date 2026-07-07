@@ -1,254 +1,204 @@
+<div align="center">
+
 # 🌈 RGB Linux Controller
 
-**Complete RGB hardware control solution for Linux systems**
+**Robust, manufacturer-independent RGB lighting control for Linux — no Windows required.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Linux-blue.svg)](https://www.kernel.org/)
-[![Distro](https://img.shields.io/badge/Distro-Ubuntu%20%7C%20Mint%20%7C%20Pop!_OS-orange.svg)](https://ubuntu.com/)
+[![Python](https://img.shields.io/badge/Python-3.7%2B-blue.svg)](https://www.python.org/)
+[![Built on OpenRGB](https://img.shields.io/badge/Built%20on-OpenRGB-purple.svg)](https://openrgb.org/)
 
-🎯 **One-click installation** for complete RGB control on Linux systems. No more Windows dependency for RGB lighting!
+</div>
 
-## ✨ Features
+RGB Linux Controller is a thin, well-tested layer on top of the [OpenRGB](https://openrgb.org/)
+project. It detects your RGB hardware, addresses each device **by category instead of a fragile
+hard-coded index**, and applies colors and effects from a single command — either through the
+OpenRGB SDK server (preferred) or by falling back to the `openrgb` binary.
 
-- 🚀 **Automatic installation** with single script
-- 🧠 **Corsair Memory RGB** support (Vengeance Pro/RGB series)
-- 🌪️ **AIGO Fan RGB** control via motherboard
-- 🔧 **Gigabyte motherboard** RGB support
-- 🎨 **Multiple effects**: Static, Breathing, Rainbow Wave, Color Pulse
-- 🖥️ **GUI and CLI** interfaces available
-- 🔄 **Auto-detection** of RGB hardware
-- 💾 **Profile saving** and management
-
-## 🎬 Quick Demo
-
-```bash
-# One-line installation
-curl -fsSL https://raw.githubusercontent.com/philling-dev/rgb-linux-controller/main/install.sh | sudo bash
-
-# Set all RGB to blue
-sudo rgb-controller blue
-
-# Breathing red effect
-sudo rgb-controller red --mode Breathing
-
-# Rainbow wave effect
-sudo rgb-controller rainbow --mode "Rainbow Wave"
-```
-
-## 🖥️ Supported Hardware
-
-### ✅ Fully Tested
-- **Memory**: Corsair Vengeance RGB Pro DDR4/DDR5
-- **Fans**: AIGO RGB fans (via motherboard controller)  
-- **Motherboards**: Gigabyte B550M AORUS ELITE, X570 AORUS series
-- **Controllers**: ITE IT5702 RGB controllers
-
-### 🧪 Community Tested
-- Most OpenRGB compatible devices
-- Corsair RGB keyboards/mice (via ckb-next)
-- Additional motherboard RGB zones
-
-## 🚀 Installation
-
-### Quick Install (Recommended)
-```bash
-curl -fsSL https://raw.githubusercontent.com/philling-dev/rgb-linux-controller/main/install.sh | sudo bash
-```
-
-### Manual Install
-```bash
-git clone https://github.com/philling-dev/rgb-linux-controller.git
-cd rgb-linux-controller
-sudo chmod +x install_rgb_linux.sh
-sudo ./install_rgb_linux.sh
-```
-
-### System Requirements
-- Ubuntu 20.04+ / Linux Mint 20+ / Pop!_OS 20.04+
-- Root/sudo access
-- Internet connection for dependencies
-
-## 📖 Usage
-
-### Command Line Interface
-```bash
-# List detected RGB devices
-sudo rgb-controller --list
-
-# Basic color control
-sudo rgb-controller red        # Set all devices to red
-sudo rgb-controller blue       # Set all devices to blue
-sudo rgb-controller "#FF6600"  # Custom hex color
-
-# Advanced effects
-sudo rgb-controller purple --mode Breathing
-sudo rgb-controller cyan --mode "Rainbow Wave"
-sudo rgb-controller white --mode "Color Pulse"
-```
-
-### Available Colors
-`red`, `green`, `blue`, `white`, `purple`, `yellow`, `cyan`, `orange`, `pink`, `off`
-
-Or use hex codes: `#FF0000`, `#00FF00`, `#0000FF`
-
-### Available Modes
-- **Static** - Solid color
-- **Breathing** - Smooth fade in/out
-- **Rainbow Wave** - Moving rainbow effect
-- **Color Pulse** - Pulsing color effect
-- **Color Shift** - Gradual color transitions
-
-### GUI Interface
-```bash
-# Launch OpenRGB GUI (installed automatically)
-openrgb
-
-# Or use system menu: Applications → System → RGB Controller
-```
-
-## 🛠️ Technical Details
-
-### Detection Process
-1. **ACPI Conflict Resolution**: Automatically adds `acpi_enforce_resources=lax` to GRUB
-2. **I2C Bus Scanning**: Detects memory modules on I2C addresses
-3. **HID Device Detection**: Finds motherboard RGB controllers
-4. **OpenRGB Integration**: Unified device management
-
-### Solved Issues
-- ✅ ACPI SMBus conflicts preventing memory detection
-- ✅ Permission issues with I2C/HID devices
-- ✅ Corsair memory protocol implementation
-- ✅ AIGO fan controller communication via motherboard
-
-## 🔧 Troubleshooting
-
-### RGB devices not detected
-```bash
-# Check if reboot is needed (required after installation)
-sudo reboot
-
-# Verify ACPI parameter was added
-grep "acpi_enforce_resources=lax" /proc/cmdline
-
-# Manual device detection
-sudo openrgb --list-devices
-```
-
-### Memory RGB not working
-```bash
-# Check I2C devices
-sudo i2cdetect -l
-sudo i2cdetect -y -r 0
-
-# Verify GRUB configuration
-sudo grep "acpi_enforce_resources" /etc/default/grub
-```
-
-### Permission denied errors
-```bash
-# Fix permissions
-sudo udevadm control --reload-rules
-sudo udevadm trigger
-
-# Add user to i2c group
-sudo usermod -a -G i2c $USER
-```
-
-### Fans not responding
-```bash
-# Check motherboard detection
-sudo openrgb --list-devices | grep -i motherboard
-
-# Test direct fan control
-sudo openrgb --device 2 --mode static --color FF0000
-```
-
-## 🏗️ Project Structure
-
-```
-rgb-linux-controller/
-├── install_rgb_linux.sh      # Main installer script
-├── src/
-│   ├── rgb-controller.py      # CLI controller
-│   ├── openrgb_full_control.py # Advanced controller
-│   └── detection/
-│       ├── detect_hardware.sh # Hardware detection
-│       └── test_protocols.py  # Protocol testing
-├── docs/
-│   ├── INSTALLATION.md        # Detailed install guide
-│   ├── HARDWARE_GUIDE.md      # Hardware compatibility
-│   └── TROUBLESHOOTING.md     # Common issues
-└── examples/
-    ├── basic_usage.sh         # Basic examples
-    └── advanced_effects.py    # Custom effects
-```
-
-## 🤝 Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-### Development Setup
-```bash
-git clone https://github.com/philling-dev/rgb-linux-controller.git
-cd rgb-linux-controller
-sudo apt install python3-dev i2c-tools
-pip3 install -r requirements.txt
-```
-
-### Adding New Hardware
-1. Add detection logic to `src/detection/`
-2. Implement protocol in `src/protocols/`
-3. Update documentation in `docs/HARDWARE_GUIDE.md`
-4. Test with `src/detection/test_protocols.py`
-
-## 📊 Hardware Database
-
-Help us expand hardware support! Submit your hardware info:
-
-```bash
-# Generate hardware report
-sudo rgb-controller --generate-report
-
-# Submit at: https://github.com/philling-dev/rgb-linux-controller/issues
-```
-
-## 📝 Changelog
-
-### v1.0.0 (2025-01-XX)
-- 🎉 Initial release
-- ✅ Corsair Vengeance RGB Pro DDR4 support
-- ✅ AIGO RGB fan support via motherboard
-- ✅ Gigabyte B550M AORUS ELITE support
-- ✅ Automatic ACPI conflict resolution
-- ✅ One-click installer
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [OpenRGB Project](https://openrgb.org/) - Foundation for RGB device control
-- [liquidctl](https://github.com/liquidctl/liquidctl) - RGB cooling control
-- Linux RGB community for hardware testing and feedback
-
-## 💖 Support the Project
-
-If this project helped you achieve RGB control on Linux, consider supporting development:
-
-### ☕ Buy me a coffee
-- **[coff.ee/philling](https://coff.ee/philling)**
-
-### 🪙 Bitcoin
-To donate, copy the address below:
-```
-1Lyy8GJignLbTUoTkR1HKSe8VTkzAvBMLm
-```
+Originally built to tame Corsair RGB memory, AIGO fans and Gigabyte motherboards on Linux Mint,
+it now works with any OpenRGB-compatible device.
 
 ---
 
-*Made with ❤️ for the Linux RGB community*
+## ✨ Features
 
-**⭐ Star this repo if it helped you bring RGB to Linux!**
+- 🧠 **SDK-first, CLI-fallback** — talks to `openrgb --server` via the official
+  [`openrgb-python`](https://pypi.org/project/openrgb-python/) SDK, and transparently falls back
+  to the `openrgb` binary when no server is running.
+- 🎯 **Category-based targeting** — apply a color to *all* devices or only to `memory`,
+  `motherboard`, `cooler`, `gpu`, `keyboard` or `mouse`. No more guessing device numbers.
+- 🎨 **Named & hex colors** — `red`, `blue`, `purple`, … or any `#RRGGBB` code, validated before
+  anything touches the hardware.
+- 🎭 **Effects** — Static, Breathing, Rainbow Wave, Color Pulse, Color Shift (whatever your device
+  exposes).
+- 🧪 **Actually tested** — a real unit-test suite (`pytest`) covers color parsing, device
+  detection, orchestration and the CLI, with hardware fully mocked.
+- 🔧 **One-command installer** — resolves the ACPI SMBus conflict, installs OpenRGB, sets udev
+  permissions and registers a `rgb-controller` command.
 
-**Keywords:** `linux`, `rgb`, `controller`, `lighting`, `corsair`, `aigo`, `gigabyte`, `openrgb`, `hardware`, `customization`, `peripheral`, `fan`, `memory`, `motherboard`
+## 🖥️ Supported Hardware
+
+### ✅ Tested by the maintainer
+- **Memory**: Corsair Vengeance RGB Pro DDR4 (I²C `0x5A` / `0x5B`)
+- **Fans**: AIGO RGB fans (via the motherboard controller)
+- **Motherboards**: Gigabyte B550M AORUS ELITE
+
+### 🧪 Should work (community / OpenRGB-compatible)
+Any device supported by OpenRGB — most Corsair, ASUS Aura, MSI Mystic Light and Gigabyte RGB
+gear. See [`docs/HARDWARE_GUIDE.md`](docs/HARDWARE_GUIDE.md). Got hardware not listed?
+[Open a hardware report](https://github.com/philling-dev/rgb-linux-controller/issues/new?template=hardware_report.md).
+
+## 🚀 Installation
+
+### Quick install (Ubuntu / Mint / Pop!_OS)
+```bash
+git clone https://github.com/philling-dev/rgb-linux-controller.git
+cd rgb-linux-controller
+sudo ./install.sh
+sudo reboot   # required once, so the ACPI/GRUB change takes effect
+```
+
+The installer:
+- ✅ installs OpenRGB, `i2c-tools`, `liquidctl` and the Python package
+- ✅ adds `acpi_enforce_resources=lax` to GRUB (backs up your config first)
+- ✅ writes udev rules so RGB devices are reachable without root where possible
+- ✅ enables an `openrgb --server` systemd service and installs the `rgb-controller` command
+
+> **Note:** a reboot is required **once** after the first install so the kernel picks up the
+> ACPI parameter needed to detect RGB memory.
+
+### Developer / manual install
+```bash
+git clone https://github.com/philling-dev/rgb-linux-controller.git
+cd rgb-linux-controller
+pip install -e ".[dev]"        # installs the package + test tooling
+openrgb --server &             # start the SDK server (or use the systemd unit)
+python -m rgb_controller.cli --list
+```
+
+## 📖 Usage
+
+```bash
+# List every detected device, grouped by category
+rgb-controller --list
+
+# Set everything to a color
+rgb-controller blue
+rgb-controller "#FF6600"
+
+# Effects
+rgb-controller red --mode Breathing
+rgb-controller cyan --mode "Rainbow Wave"
+
+# Target only one category of device
+rgb-controller purple --kind memory
+rgb-controller off --kind motherboard
+
+# Force the binary fallback (skip the SDK server)
+rgb-controller green --no-sdk
+```
+
+Run `rgb-controller --help` for the full list. Exit codes: `0` success, `1` no/failed devices,
+`2` invalid color.
+
+### Available colors
+`red`, `green`, `blue`, `white`, `purple`, `yellow`, `cyan`, `orange`, `pink`, `off`
+— or any hex code such as `#FF0000`.
+
+### Available modes
+`Static`, `Breathing`, `Rainbow Wave`, `Color Pulse`, `Color Shift` (subject to what each device
+supports).
+
+## 🏗️ Project structure
+
+```
+rgb-linux-controller/
+├── install.sh                 # One-command installer
+├── pyproject.toml             # Package + test configuration
+├── src/rgb_controller/
+│   ├── cli.py                 # Command-line entry point (rgb-controller)
+│   ├── controller.py          # High-level orchestration
+│   ├── backends.py            # SDK + CLI backends, device detection
+│   ├── colors.py              # Color parsing (named + hex)
+│   └── errors.py              # Typed exceptions
+├── tests/                     # pytest suite (hardware fully mocked)
+├── scripts/detect_rgb_hardware.sh
+├── examples/quick_start.sh
+└── docs/
+    ├── INSTALLATION.md
+    └── HARDWARE_GUIDE.md
+```
+
+## 🔧 Troubleshooting
+
+**No devices detected**
+```bash
+grep acpi_enforce_resources=lax /proc/cmdline   # empty? you still need to reboot
+sudo openrgb --list-devices                     # does OpenRGB itself see them?
+```
+
+**SDK server not reachable** — the controller falls back to the binary automatically, but to use
+the faster SDK path make sure the server is running:
+```bash
+systemctl status openrgb-server   # if you used the installer
+openrgb --server &                # or start it manually
+```
+
+**Memory RGB missing** — this is almost always the ACPI SMBus conflict. Confirm the GRUB
+parameter is active (`/proc/cmdline` above) and reboot once.
+
+More in [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+
+## 🧪 Running the tests
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+The suite mocks all hardware, so it runs anywhere — no OpenRGB server or RGB devices required.
+
+## 🤝 Contributing
+
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Adding a new device usually
+just means confirming OpenRGB detects it and, if needed, extending `classify_device()` in
+`src/rgb_controller/backends.py` (with a test).
+
+## 📝 Changelog
+
+### v2.0.0
+- ♻️ Rewrote the controller around the OpenRGB **SDK** with a CLI **fallback**.
+- 🎯 Device targeting **by category** instead of hard-coded indexes.
+- 🧪 Added a full `pytest` suite (colors, backends, controller, CLI).
+- 📦 Proper Python package + `rgb-controller` console script via `pyproject.toml`.
+- 📖 Documentation rewritten to match the actual codebase.
+
+### v1.0.0
+- 🎉 Initial release: Corsair Vengeance RGB Pro, AIGO fans, Gigabyte B550M AORUS ELITE,
+  automatic ACPI conflict resolution and one-click installer.
+
+## 📄 License
+
+MIT — see [LICENSE](LICENSE).
+
+## 🙏 Acknowledgments
+
+- [OpenRGB](https://openrgb.org/) — the foundation this project builds on.
+- [openrgb-python](https://github.com/jath03/openrgb-python) — the SDK client.
+- The Linux RGB community for hardware testing and feedback.
+
+## 💖 Support the project
+
+If this saved you from booting into Windows just to change a color:
+
+- ☕ **[Buy me a coffee](https://coff.ee/philling)**
+- 🪙 **Bitcoin**: `1Lyy8GJignLbTUoTkR1HKSe8VTkzAvBMLm`
+
+---
+
+<div align="center">
+
+*Made with ❤️ for the Linux RGB community — ⭐ star the repo if it helped you.*
+
+</div>

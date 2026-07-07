@@ -140,9 +140,9 @@ fi
 # Test 6: RGB Controller installation
 print_test "RGB Controller installation"
 
-if [[ -f "/opt/rgb-linux-controller/rgb-controller.py" ]]; then
-    print_pass "RGB Controller script installed"
-elif [[ -f "./src/openrgb_full_control.py" ]]; then
+if command -v rgb-controller &> /dev/null; then
+    print_pass "RGB Controller command installed"
+elif [[ -f "./src/rgb_controller/cli.py" ]]; then
     print_pass "RGB Controller found in development location"
 else
     print_fail "RGB Controller not found"
@@ -219,7 +219,7 @@ else
     echo "❌ ACPI configuration: MISSING"
 fi
 
-if [[ -f "/opt/rgb-linux-controller/rgb-controller.py" ]] || command -v rgb-controller &> /dev/null; then
+if command -v rgb-controller &> /dev/null; then
     echo "✅ RGB Controller: INSTALLED"
 else
     echo "❌ RGB Controller: MISSING"

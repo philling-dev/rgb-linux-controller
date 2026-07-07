@@ -4,7 +4,7 @@
 # Automatic RGB hardware detection and control setup for Linux
 # Supports: Corsair RGB Memory, AIGO Fans, Gigabyte motherboards
 # Author: Guilherme Campos
-# Repository: https://github.com/[username]/rgb-linux-controller
+# Repository: https://github.com/philling-dev/rgb-linux-controller
 
 set -e
 
@@ -18,8 +18,11 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 # Script info
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="2.0.0"
 SCRIPT_NAME="RGB Linux Auto-Installer"
+
+# Directory this installer lives in (so we can pip-install the local package).
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # URLs and paths
 OPENRGB_URL="https://openrgb.org/releases/release_0.9/openrgb_0.9_amd64_bookworm_b5f46e3.deb"
@@ -150,6 +153,7 @@ install_system_dependencies() {
         "python3"
         "python3-pip"
         "python3-smbus"
+        "python3-venv"
         "liquidctl"
         "wget"
         "curl"
@@ -220,134 +224,57 @@ detect_rgb_hardware() {
 }
 
 install_rgb_controller() {
-    print_section "Installing RGB Controller Scripts"
-    
-    # Create main controller script
-    cat > "$INSTALL_DIR/rgb-controller.py" << 'EOF'
-#!/usr/bin/env python3
-"""
-RGB Linux Controller - Main Script
-Supports Corsair Memory, AIGO Fans, Gigabyte motherboards
-"""
+    print_section "Installing RGB Controller Package"
 
-import subprocess
-import argparse
-import os
-import sys
+    # Install the Python package from this repository. --break-system-packages
+    # keeps it working on PEP 668 "externally managed" distros (Ubuntu 23.04+).
+    echo "Installing rgb-linux-controller (and openrgb-python SDK)..."
+    if pip3 install --break-system-packages "$REPO_DIR" 2>/dev/null \
+        || pip3 install "$REPO_DIR"; then
+        print_success "Python package installed (provides 'rgb-controller')"
+    else
+        print_error "Failed to install the Python package"
+        exit 1
+    fi
 
-class RGBController:
-    def __init__(self):
-        self.detected_devices = []
-        self.detect_devices()
-    
-    def detect_devices(self):
-        """Auto-detect RGB devices"""
-        try:
-            result = subprocess.run(['openrgb', '--list-devices'], 
-                                  capture_output=True, text=True)
-            if result.returncode == 0:
-                lines = result.stdout.split('\n')
-                for line in lines:
-                    if line.strip() and line[0].isdigit() and ':' in line:
-                        device_info = line.split(':', 1)
-                        if len(device_info) == 2:
-                            device_id = int(device_info[0])
-                            device_name = device_info[1].strip()
-                            self.detected_devices.append({
-                                'id': device_id,
-                                'name': device_name
-                            })
-        except Exception as e:
-            print(f"Warning: Could not detect devices: {e}")
-    
-    def list_devices(self):
-        """List all detected devices"""
-        print("🌈 RGB DEVICES DETECTED")
-        print("=" * 40)
-        
-        if not self.detected_devices:
-            print("❌ No RGB devices detected")
-            print("💡 Make sure OpenRGB is installed and you've rebooted after installation")
-            return
-        
-        for device in self.detected_devices:
-            device_type = "Unknown"
-            if "corsair" in device['name'].lower() or "dram" in device['name'].lower():
-                device_type = "💾 Memory"
-            elif "aorus" in device['name'].lower() or "motherboard" in device['name'].lower():
-                device_type = "🔧 Motherboard"
-            
-            print(f"{device_type} Device {device['id']}: {device['name']}")
-    
-    def set_color(self, color, mode='Static'):
-        """Set color on all devices"""
-        if not self.detected_devices:
-            print("❌ No devices detected")
-            return False
-        
-        print(f"🎨 Setting color {color} with mode {mode}")
-        success_count = 0
-        
-        for device in self.detected_devices:
-            try:
-                cmd = ['openrgb', '--device', str(device['id']), 
-                       '--mode', mode, '--color', color]
-                result = subprocess.run(cmd, capture_output=True)
-                
-                if result.returncode == 0:
-                    print(f"   ✅ Device {device['id']} configured")
-                    success_count += 1
-                else:
-                    print(f"   ❌ Failed to configure device {device['id']}")
-                    
-            except Exception as e:
-                print(f"   ❌ Error with device {device['id']}: {e}")
-        
-        if success_count == len(self.detected_devices):
-            print("🎉 All devices configured successfully!")
-        elif success_count > 0:
-            print(f"⚠️  {success_count}/{len(self.detected_devices)} devices configured")
-        else:
-            print("❌ No devices could be configured")
-        
-        return success_count > 0
+    # Confirm the console script is reachable.
+    if command -v rgb-controller &> /dev/null; then
+        print_success "'rgb-controller' command available"
+    else
+        print_warning "'rgb-controller' not on PATH; try: python3 -m rgb_controller.cli"
+    fi
 
-def main():
-    if os.geteuid() != 0:
-        print("❌ This script requires root privileges")
-        print("Please run: sudo rgb-controller [options]")
-        sys.exit(1)
-    
-    controller = RGBController()
-    
-    parser = argparse.ArgumentParser(description='RGB Linux Controller')
-    parser.add_argument('color', nargs='?', help='Color (red, blue, green, etc. or #RRGGBB)')
-    parser.add_argument('--mode', default='Static', help='RGB mode (Static, Breathing, etc.)')
-    parser.add_argument('--list', action='store_true', help='List detected devices')
-    
-    args = parser.parse_args()
-    
-    if args.list:
-        controller.list_devices()
-        return
-    
-    if not args.color:
-        parser.print_help()
-        return
-    
-    controller.set_color(args.color, args.mode)
+    log "RGB Controller package installed"
+}
 
-if __name__ == "__main__":
-    main()
+install_openrgb_service() {
+    print_section "Enabling OpenRGB SDK Server"
+
+    # A background OpenRGB server lets rgb-controller use the fast SDK path
+    # instead of spawning the binary on every call.
+    cat > /etc/systemd/system/openrgb-server.service << 'EOF'
+[Unit]
+Description=OpenRGB SDK Server
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/openrgb --server --server-host 127.0.0.1 --server-port 6742
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
 EOF
 
-    chmod +x "$INSTALL_DIR/rgb-controller.py"
-    
-    # Create symlink for easy access
-    ln -sf "$INSTALL_DIR/rgb-controller.py" /usr/local/bin/rgb-controller
-    
-    print_success "RGB Controller installed"
-    log "RGB Controller scripts installed"
+    systemctl daemon-reload
+    if systemctl enable --now openrgb-server.service 2>/dev/null; then
+        print_success "openrgb-server service enabled and started"
+    else
+        print_warning "Could not start openrgb-server now (will start after reboot)"
+    fi
+
+    log "OpenRGB SDK server service configured"
 }
 
 create_desktop_entry() {
@@ -357,7 +284,7 @@ create_desktop_entry() {
 [Desktop Entry]
 Name=RGB Controller
 Comment=Control RGB lighting on Linux
-Exec=gksu rgb-controller --list
+Exec=pkexec rgb-controller --list
 Icon=preferences-color
 Terminal=true
 Type=Application
@@ -466,12 +393,12 @@ run_system_test() {
     fi
     
     # Test RGB Controller
-    if [[ -x "$INSTALL_DIR/rgb-controller.py" ]]; then
-        echo "✅ RGB Controller installed"
+    if command -v rgb-controller &> /dev/null; then
+        echo "✅ RGB Controller command installed"
     else
-        echo "❌ RGB Controller missing"
+        echo "❌ RGB Controller command missing"
     fi
-    
+
     log "System test completed"
 }
 
@@ -518,6 +445,7 @@ main() {
     install_openrgb
     detect_rgb_hardware
     install_rgb_controller
+    install_openrgb_service
     create_desktop_entry
     create_documentation
     setup_permissions
