@@ -4,7 +4,7 @@
 
 ### Supported Operating Systems
 - **Ubuntu 20.04 LTS** or newer
-- **Linux Mint 20** or newer  
+- **Linux Mint 20** or newer
 - **Pop!_OS 20.04** or newer
 - Other Ubuntu-based distributions (may work)
 
@@ -31,11 +31,24 @@ sudo apt install -y \
     python3 \            # Python 3 runtime
     python3-pip \        # Python package manager
     python3-smbus \      # I2C/SMBus Python interface
+    python3-venv \       # Virtual environments (dev installs)
     liquidctl \          # RGB cooling control
     wget \               # File downloading
     curl \               # HTTP client
     git                  # Version control
 ```
+
+#### Python Package (via pip)
+The controller itself is a Python package that depends on the OpenRGB SDK
+client. `install.sh` installs it from this repository:
+
+```bash
+pip3 install .           # installs rgb-linux-controller + openrgb-python
+```
+
+| Package | Purpose |
+|---------|---------|
+| `openrgb-python` (>=0.3.0) | SDK client used to talk to the `openrgb --server` |
 
 #### Manual Downloads
 ```bash
@@ -47,17 +60,10 @@ sudo apt-get install -f -y
 
 ### Development Dependencies (Optional)
 
-For contributing to the project:
+For contributing to the project, install the package with its dev extras:
 
 ```bash
-# Code formatting and linting
-pip3 install black flake8
-
-# Testing framework
-pip3 install pytest
-
-# Documentation generation
-pip3 install mkdocs mkdocs-material
+pip install -e ".[dev]"   # pytest, black, flake8
 ```
 
 ## Kernel Modules
