@@ -22,7 +22,9 @@ class FakeBackend:
         calls: Ordered ``(device_index, hex_color, mode)`` tuples applied.
     """
 
-    def __init__(self, devices: List[Device], fail_indexes: Tuple[int, ...] = ()) -> None:
+    def __init__(
+        self, devices: List[Device], fail_indexes: Tuple[int, ...] = ()
+    ) -> None:
         self._devices = devices
         self._fail_indexes = set(fail_indexes)
         self.calls: List[Tuple[int, str, str]] = []

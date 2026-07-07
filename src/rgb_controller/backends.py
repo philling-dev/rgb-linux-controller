@@ -133,9 +133,7 @@ class SdkBackend:
         except IndexError as exc:
             raise DeviceError(f"Device index {device.index} no longer exists") from exc
         except Exception as exc:  # SDK raises assorted types; normalize them.
-            raise DeviceError(
-                f"Failed to set color on '{device.name}': {exc}"
-            ) from exc
+            raise DeviceError(f"Failed to set color on '{device.name}': {exc}") from exc
 
 
 class CliBackend:

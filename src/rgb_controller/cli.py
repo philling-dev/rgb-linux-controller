@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 from rgb_controller import __version__
 from rgb_controller.colors import NAMED_COLORS
