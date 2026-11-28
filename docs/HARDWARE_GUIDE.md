@@ -108,7 +108,7 @@ sudo i2cget -y 0 0x5A  # Should return a value
 
 4. **Let OpenRGB handle it**: memory address scanning is done by OpenRGB. If
    `sudo openrgb --list-devices` sees your modules but `rgb-controller` labels
-   them wrong, extend `classify_device()` in `src/rgb_controller/backends.py`.
+   them wrong, extend `classify_by_name()` in `src/rgb_controller/backends.py`.
 
 ### Adding New Motherboards
 
@@ -240,14 +240,14 @@ sudo udevadm trigger
 
 Help expand compatibility:
 
-1. **Generate hardware report**:
+1. **List what is detected** (devices, modes and zones):
 ```bash
-sudo rgb-controller --generate-report > my_hardware.txt
+rgb-controller --list > my_hardware.txt
 ```
 
-2. **Test detection**:
+2. **Collect detection details**:
 ```bash
-sudo ./scripts/detect_hardware.sh > detection_log.txt
+sudo ./scripts/detect_rgb_hardware.sh > detection_log.txt
 ```
 
 3. **Submit GitHub issue** with:

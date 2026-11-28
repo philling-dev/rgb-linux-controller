@@ -2,216 +2,238 @@
 
 # RGB Linux Controller
 
-**Robust, manufacturer-independent RGB lighting control for Linux — no Windows required.**
+**Control the RGB lighting of your whole PC on Linux — memory, motherboard, ARGB fans and more.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/philling-dev/rgb-linux-controller)](https://github.com/philling-dev/rgb-linux-controller/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Linux-blue.svg)](https://www.kernel.org/)
-[![Python](https://img.shields.io/badge/Python-3.7%2B-blue.svg)](https://www.python.org/)
-[![Built on OpenRGB](https://img.shields.io/badge/Built%20on-OpenRGB-purple.svg)](https://openrgb.org/)
+[![Built on OpenRGB](https://img.shields.io/badge/Built%20on-OpenRGB%201.x-purple.svg)](https://openrgb.org/)
 
 </div>
 
-RGB Linux Controller is a thin, well-tested layer on top of the [OpenRGB](https://openrgb.org/)
-project. It detects your RGB hardware, addresses each device **by category instead of a fragile
-hard-coded index**, and applies colors and effects from a single command — either through the
-OpenRGB SDK server (preferred) or by falling back to the `openrgb` binary.
+RGB Linux Controller is a desktop app and command-line tool built on [OpenRGB](https://openrgb.org/).
+It applies one color or effect to every RGB device in the system, renders smooth animated effects
+on ARGB fans that only support "whole color" hardware modes, and restores your lighting at every
+login.
 
-Originally built to tame Corsair RGB memory, AIGO fans and Gigabyte motherboards on Linux Mint,
-it now works with any OpenRGB-compatible device.
+## Contents
 
----
+- [Features](#features)
+- [Supported hardware](#supported-hardware)
+- [Installation](#installation)
+- [Desktop app](#desktop-app)
+- [Command line](#command-line)
+- [ARGB fans and hubs](#argb-fans-and-hubs)
+- [How it works](#how-it-works)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Changelog](#changelog)
+- [License](#license)
+
+![RGB Controller — dark theme](docs/images/lighting-dark.png)
 
 ## Features
 
-- **SDK-first, CLI-fallback** — talks to `openrgb --server` via the official
-  [`openrgb-python`](https://pypi.org/project/openrgb-python/) SDK, and transparently falls back
-  to the `openrgb` binary when no server is running.
-- **Category-based targeting** — apply a color to *all* devices or only to `memory`,
-  `motherboard`, `cooler`, `gpu`, `keyboard` or `mouse`. No more guessing device numbers.
-- **Named & hex colors** — `red`, `blue`, `purple`, … or any `#RRGGBB` code, validated before
-  anything touches the hardware.
-- **Effects** — Static, Breathing, Rainbow Wave, Color Pulse, Color Shift (whatever your device
-  exposes).
-- **Actually tested** — a real unit-test suite (`pytest`) covers color parsing, device
-  detection, orchestration and the CLI, with hardware fully mocked.
-- **One-command installer** — resolves the ACPI SMBus conflict, installs OpenRGB, sets udev
-  permissions and registers a `rgb-controller` command.
+**Desktop app**
+- Minimal interface that follows the system light/dark theme; light is the only color on screen
+- Live preview built from what OpenRGB detects: memory sticks, fans (line-art, lit ring), onboard
+  LEDs and LED strips, animated with the current effect
+- **20 effects** in six groups — Essentials (Solid color, Gradient, Breathing, Flashing), Motion
+  (Wave, Comet, Marquee, Scanner, Rain), Colors (Rainbow, Color cycle, Color breathing), Ambient
+  (Fire, Candle, Aurora, Ocean, Twinkle), Rhythm (Heartbeat, Strobe) and Smart (**CPU temperature**)
+- Color editor: primary and secondary colors, saturation/value field, hue bar, HEX and R/G/B
+  input, favorites and suggested color pairs
+- Speed and brightness for every effect; apply to everything or to one category
+- Devices page: LEDs per fan and fans per ARGB header, plus **Identify connections**, which lights
+  each header in its own color for 10 seconds
+- Tray icon with quick effects and colors; starts at login and restores your lighting
 
-## Supported Hardware
+**Lighting engine**
+- Generic effects mapped to each vendor's own modes (Corsair *Color Pulse*, Gigabyte *Breathing*...)
+- Software effects rendered LED by LED for ARGB headers and for devices missing an effect
+- Colors written where each mode reads them (per-LED colors or the mode's color list)
+- Hardware speed/brightness used only when the mode's flags say it is supported
+- Automatic reconnection when the OpenRGB server drops a connection
 
-**Tested by the maintainer**
+**Command line**
+- `rgb-controller blue`, `rgb-controller red --mode breathing --kind memory`, `--list`, `--restore`
+- Works with the OpenRGB SDK server or, as a fallback, the `openrgb` binary
 
-- **Memory**: Corsair Vengeance RGB Pro DDR4 (I²C `0x5A` / `0x5B`)
-- **Fans**: AIGO RGB fans (via the motherboard controller)
-- **Motherboards**: Gigabyte B550M AORUS ELITE
+## Supported hardware
 
-**Should work (community / OpenRGB-compatible)**
+Anything [OpenRGB supports](https://openrgb.org/devices.html): memory (Corsair, G.Skill, Kingston,
+TeamGroup...), motherboards (Gigabyte, ASUS, MSI, ASRock), GPUs, keyboards, mice and LED controllers.
 
-Any device supported by OpenRGB — most Corsair, ASUS Aura, MSI Mystic Light and Gigabyte RGB
-gear. See [`docs/HARDWARE_GUIDE.md`](docs/HARDWARE_GUIDE.md). Got hardware not listed?
-[Open a hardware report](https://github.com/philling-dev/rgb-linux-controller/issues/new?template=hardware_report.md).
+**Tested by the maintainer** on Ubuntu 26.04 LTS with OpenRGB 1.1:
 
-> **How AIGO fans work here:** AIGO fans (AR12, DR12, Aurora, …) have no
-> software controller of their own. They plug into a small hub whose output is a
-> standard 5V 3-pin **ARGB (WS2812x)** cable that goes to your **motherboard's
-> ARGB header**. So OpenRGB controls them *through the motherboard RGB chip*
-> (ITE/Nuvoton) — they appear as the motherboard controller, not as an "AIGO"
-> device. To light them correctly in Direct mode, set the LED count with
-> `rgb-controller --leds N --kind motherboard`.
+| Device | Connection | Notes |
+|--------|------------|-------|
+| Corsair Vengeance RGB Pro DDR4 (×2) | SMBus | Hardware effects, 10 LEDs per stick |
+| Gigabyte B550M AORUS ELITE | USB (ITE IT5702) | ARGB headers D_LED1/D_LED2, 12 V headers |
+| 9 × AIGO ARGB fans on a hub | Motherboard D_LED1 | 12 LEDs per fan, software effects |
 
 ## Installation
 
-### Quick install (Ubuntu / Mint / Pop!_OS)
+Ubuntu 22.04+, Debian 12+, Linux Mint 21+ and other Debian-based distributions (x86_64):
 
 ```bash
 git clone https://github.com/philling-dev/rgb-linux-controller.git
 cd rgb-linux-controller
 sudo ./install.sh
-sudo reboot   # required once, so the ACPI/GRUB change takes effect
 ```
 
 The installer:
 
-- installs OpenRGB, `i2c-tools`, `liquidctl` and the Python package
-- adds `acpi_enforce_resources=lax` to GRUB (backs up your config first)
-- writes udev rules so RGB devices are reachable without root where possible
-- enables an `openrgb --server` systemd service and installs the `rgb-controller` command
+- installs the official **OpenRGB 1.x** packages from Codeberg (matching your glibc) and enables
+  the `openrgb.service` SDK server shipped with them
+- loads the I²C modules RGB memory needs and, only if the kernel reports an ACPI/SMBus conflict,
+  adds `acpi_enforce_resources=lax` through a GRUB drop-in
+- installs the `rgb-controller` and `rgb-controller-tray` commands into `/opt/rgb-linux-controller`
+- adds **RGB Controller** to the app menu and starts the tray app at login
 
-> **Note:** a reboot is required **once** after the first install so the kernel picks up the
-> ACPI parameter needed to detect RGB memory.
+If the installer changed the kernel options, **reboot once** so RGB memory can be detected.
 
-### Developer / manual install
+To remove it: `sudo ./install.sh --uninstall` (OpenRGB is kept).
+
+## Desktop app
+
+Open **RGB Controller** from the app menu, or click the tray icon → *Open RGB Controller*.
+
+| Lighting | Color editor | Devices |
+|---|---|---|
+| ![Lighting](docs/images/lighting-light.png) | ![Color editor](docs/images/color-editor.png) | ![Devices](docs/images/devices.png) |
+
+1. **Apply to** everything or one category (memory, motherboard & fans, ...).
+2. Pick an **effect**; adjust **speed** and **brightness**.
+3. **Edit** the color. Add a **secondary** color for gradients and two-color effects (the editor
+   tells you when the current effect doesn't use it). Close the editor with *Done* or `Esc`.
+4. On **Devices**, set the LEDs of one fan and how many fans each ARGB header has; use
+   **Identify connections** to see which header is which.
+
+Closing the window keeps the app in the tray: animated effects on ARGB headers and the CPU
+temperature effect are generated by the app, so it must keep running. *Quit* in the tray menu stops them.
+
+## Command line
 
 ```bash
-git clone https://github.com/philling-dev/rgb-linux-controller.git
-cd rgb-linux-controller
-pip install -e ".[dev]"        # installs the package + test tooling
-openrgb --server &             # start the SDK server (or use the systemd unit)
-python -m rgb_controller.cli --list
+rgb-controller --list                            # devices, modes and zones
+rgb-controller blue                              # static color on everything
+rgb-controller "#FF6600" --kind memory           # only memory
+rgb-controller red --mode breathing              # generic effect, mapped per device
+rgb-controller cyan --mode "Color Wave"          # or a device's own mode name
+rgb-controller off                               # lights off
+rgb-controller --leds 12 --zone 0 --kind motherboard   # ARGB header size
+rgb-controller --restore                         # re-apply the saved lighting
 ```
 
-## Usage
+Generic effects: `static`, `gradient`, `breathing`, `flashing`, `wave`, `comet`, `marquee`,
+`scanner`, `rain`, `rainbow`, `spectrum`, `rainbow_breathing`, `fire`, `candle`, `aurora`, `ocean`,
+`twinkle`, `heartbeat`, `strobe`, `temperature`, `off`. Colors: named (`red`, `green`, `blue`, `white`, `purple`, `yellow`, `cyan`,
+`orange`, `pink`, `off`) or hex (`#RRGGBB`).
 
-```bash
-# List every detected device, grouped by category
-rgb-controller --list
+Every change is saved to `~/.config/rgb-linux-controller/state.json` (use `--no-save` to skip). If
+the tray app is running it picks up CLI changes immediately. Animated effects on ARGB headers need
+the tray app; from the CLI alone those devices get the closest hardware mode.
 
-# Set everything to a color
-rgb-controller blue
-rgb-controller "#FF6600"
+Exit codes: `0` success, `1` no/failed devices, `2` invalid color.
 
-# Effects
-rgb-controller red --mode Breathing
-rgb-controller cyan --mode "Rainbow Wave"
+## ARGB fans and hubs
 
-# Target only one category of device
-rgb-controller purple --kind memory
-rgb-controller off --kind motherboard
+ARGB headers (Gigabyte `D_LED`, ASUS `ADD_GEN2`, MSI `JRAINBOW`...) do not report how many LEDs are
+attached, so OpenRGB starts them at **0 LEDs** and they stay dark. The app gives empty headers a
+default of 60 LEDs; set the real number on the **Devices** page or with `--leds`.
 
-# Force the binary fallback (skip the SDK server)
-rgb-controller green --no-sdk
-```
+Most fan hubs send the **same signal to every fan in parallel**: each fan shows LEDs 1..N of the
+header. Enter the LEDs of **one fan** (12 for AIGO fans), not the total, and every fan shows the full
+effect in sync. The fan count on the Devices page is only used to draw your setup.
 
-Run `rgb-controller --help` for the full list. Exit codes: `0` success, `1` no/failed devices,
-`2` invalid color.
+Not sure which header your fans use? Open OpenRGB (`openrgb`), select the motherboard, pick
+*Direct* mode and color each zone differently: the color your fans show tells you the header. To
+count the LEDs of one fan, paint the header in blocks of four LEDs (red, blue, green, white...)
+and see which blocks appear on a single fan.
 
-### Available colors
-
-`red`, `green`, `blue`, `white`, `purple`, `yellow`, `cyan`, `orange`, `pink`, `off`
-— or any hex code such as `#FF0000`.
-
-### Available modes
-
-`Static`, `Breathing`, `Rainbow Wave`, `Color Pulse`, `Color Shift` (subject to what each device
-supports).
-
-## Project structure
+## How it works
 
 ```
-rgb-linux-controller/
-├── install.sh                 # One-command installer
-├── pyproject.toml             # Package + test configuration
-├── src/rgb_controller/
-│   ├── cli.py                 # Command-line entry point (rgb-controller)
-│   ├── controller.py          # High-level orchestration
-│   ├── backends.py            # SDK + CLI backends, device detection
-│   ├── colors.py              # Color parsing (named + hex)
-│   └── errors.py              # Typed exceptions
-├── tests/                     # pytest suite (hardware fully mocked)
-├── scripts/detect_rgb_hardware.sh
-├── examples/quick_start.sh
-└── docs/
-    ├── INSTALLATION.md
-    └── HARDWARE_GUIDE.md
+rgb-controller-tray ── LightingManager ──┬── RGBController ── SdkBackend ── OpenRGB server ── hardware
+   (GTK + WebKit UI)                     │     (hardware modes, sizes)       (openrgb.service)
+                                         └── EffectEngine (30 fps, per-LED frames for ARGB headers)
+rgb-controller (CLI) ── RGBController ── SdkBackend / CliBackend
 ```
+
+- `effects.py` maps generic effects to vendor modes.
+- `engine.py` renders software effects; the web UI uses the same math for its previews.
+- `sensors.py` reads the CPU temperature (hwmon: k10temp, zenpower, coretemp).
+- `state.py` persists lighting, ARGB sizes and fan counts per user.
+- `ui/` is a local HTML/CSS/Canvas interface in a WebKitGTK view (no network access).
 
 ## Troubleshooting
 
-**No devices detected**
+**No devices / memory missing**
 
 ```bash
-grep acpi_enforce_resources=lax /proc/cmdline   # empty? you still need to reboot
-sudo openrgb --list-devices                     # does OpenRGB itself see them?
+systemctl status openrgb                         # is the SDK server running?
+grep acpi_enforce_resources=lax /proc/cmdline    # empty after install? reboot once
+sudo dmesg | grep -i 'conflicts with OpRegion'   # ACPI blocking the SMBus
 ```
 
-**SDK server not reachable** — the controller falls back to the binary automatically, but to use
-the faster SDK path make sure the server is running:
+**Fans dark** — the ARGB header has 0 LEDs: set the size on the Devices page.
+
+**Fans change color all at once instead of a wave** — the fans are on a 12 V RGB header (only one
+color possible) or the effect is a hardware mode; check that the header is a 3-pin 5 V ARGB one.
+
+**No tray icon on GNOME** — enable the AppIndicator extension (`gnome-shell-extension-appindicator`).
+
+**Lighting not restored after login** — make sure the tray app starts (Settings → Apps → Startup)
+or run `rgb-controller --restore`.
+
+More in [`docs/INSTALLATION.md`](docs/INSTALLATION.md) and [`docs/HARDWARE_GUIDE.md`](docs/HARDWARE_GUIDE.md).
+
+## Development
 
 ```bash
-systemctl status openrgb-server   # if you used the installer
-openrgb --server &                # or start it manually
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest                                 # hardware fully mocked
+.venv/bin/python tools/ui_snapshot.py ui.png [lighting|color|devices] [W H]
+                                                 # render the UI with your devices, report JS errors
+RGB_CONTROLLER_THEME=dark ...                    # force the light/dark theme
 ```
 
-**Memory RGB missing** — this is almost always the ACPI SMBus conflict. Confirm the GRUB
-parameter is active (`/proc/cmdline` above) and reboot once.
-
-More in [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
-
-## Running the tests
-
-```bash
-pip install -e ".[dev]"
-pytest
-```
-
-The suite mocks all hardware, so it runs anywhere — no OpenRGB server or RGB devices required.
-
-## Contributing
-
-Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Adding a new device usually
-just means confirming OpenRGB detects it and, if needed, extending `classify_device()` in
-`src/rgb_controller/backends.py` (with a test).
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Changelog
 
+### v3.0.0
+
+- **Desktop app** with a minimal interface that follows the system theme: live preview of your
+  devices, grouped effect list, color editor (primary/secondary, HEX/RGB, favorites, suggested
+  pairs), speed and brightness, and a Devices page with **Identify connections**.
+- **20 effects**, including Marquee, Scanner, Rain, Twinkle, Heartbeat, Strobe, Color breathing,
+  Fire, Candle, Aurora, Ocean, Gradient and **CPU temperature** (blue → green → yellow → red).
+- **Tray app** that restores lighting at login and follows CLI changes.
+- **Software effect engine** for ARGB headers and devices missing an effect, LED by LED.
+- **Generic effects** mapped to each vendor's modes; colors sent inside hardware modes that need
+  them (previously Breathing on Gigabyte boards ignored the color).
+- Brightness on per-LED modes scales colors (Gigabyte Direct ignores hardware brightness);
+  hardware speed/brightness only when the mode's flags support them.
+- Automatic reconnection to the OpenRGB server; persisted state (`--restore`, `--no-save`);
+  empty ARGB headers auto-sized.
+- **OpenRGB 1.x**: the installer uses the official Codeberg packages and the packaged
+  `openrgb.service`; legacy `openrgb-server.service` and udev rules from 2.x are removed.
+
 ### v2.1.0
 
-- Categorize devices by the OpenRGB **device type** (SDK), not name guessing —
-  fixes memory/GPU/cooler detection for G.Skill, Kingston, MSI, ASUS and more.
-- Validate the requested **mode** against each device and report the available
-  modes instead of failing opaquely.
-- Warn when a mode **ignores the color** (e.g. Rainbow) instead of falsely
-  reporting success.
-- New `--leds N [--zone Z]` to **resize ARGB zones** so fans wired through a
-  motherboard header (e.g. AIGO) light with the correct LED count.
-- Abort cleanly when the OpenRGB server drops mid-operation; close the SDK
-  connection; normalize CLI timeouts.
-- Harden `install.sh`: run the OpenRGB server as a non-root user, group-scoped
-  udev rules (not world-writable), a dedicated virtualenv, a robust GRUB
-  drop-in, and automatic I2C module loading (AMD/Intel).
+- Device categories from the OpenRGB device type; mode validation; `--leds` for ARGB zones;
+  hardened installer.
 
 ### v2.0.0
 
-- Rewrote the controller around the OpenRGB **SDK** with a CLI **fallback**.
-- Device targeting **by category** instead of hard-coded indexes.
-- Added a full `pytest` suite (colors, backends, controller, CLI).
-- Proper Python package + `rgb-controller` console script via `pyproject.toml`.
-- Documentation rewritten to match the actual codebase.
+- Rewrite around the OpenRGB SDK with CLI fallback, category targeting and a pytest suite.
 
 ### v1.0.0
 
-- Initial release: Corsair Vengeance RGB Pro, AIGO fans, Gigabyte B550M AORUS ELITE,
-  automatic ACPI conflict resolution and one-click installer.
+- Initial release: Corsair Vengeance RGB Pro, AIGO fans, Gigabyte B550M AORUS ELITE.
 
 ## License
 
@@ -221,4 +243,3 @@ MIT — see [LICENSE](LICENSE).
 
 - [OpenRGB](https://openrgb.org/) — the foundation this project builds on.
 - [openrgb-python](https://github.com/jath03/openrgb-python) — the SDK client.
-- The Linux RGB community for hardware testing and feedback.

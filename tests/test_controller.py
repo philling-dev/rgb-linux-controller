@@ -18,9 +18,9 @@ class TestApplyHappyPath:
         assert all(r.ok for r in results)
         assert len(results) == 3
         assert fake_backend.calls == [
-            (0, "FF0000", "Static"),
-            (1, "FF0000", "Static"),
-            (2, "FF0000", "Static"),
+            (0, "FF0000", "static"),
+            (1, "FF0000", "static"),
+            (2, "FF0000", "static"),
         ]
 
     def test_mode_is_passed_through(self, fake_backend: FakeBackend) -> None:
@@ -137,3 +137,61 @@ class TestDeviceCaching:
         _ = controller.devices
         refreshed = controller.refresh()
         assert len(refreshed) == 3
+
+
+class TestArgbAutoFill:
+    def _devices(self):
+        from rgb_controller.backends import Zone
+
+        return [
+            Device(0, "RAM", "memory", ("Direct",), (Zone("DRAM", 10, False),)),
+            Device(
+                1,
+                "Mobo",
+                "motherboard",
+                ("Direct", "Static"),
+                (Zone("D_LED1", 0, True), Zone("LED_C1", 1, False)),
+            ),
+        ]
+
+    def test_empty_argb_zone_is_sized_before_apply(self) -> None:
+        backend = FakeBackend(self._devices())
+        RGBController(backend=backend).apply("red")
+        assert backend.resizes == [(1, 0, 60)]
+
+    def test_restore_applies_sizes_then_lighting(self, tmp_path) -> None:
+        from rgb_controller.state import LightingState
+
+        state = LightingState(tmp_path / "s.json")
+        state.zone_sizes["Mobo/D_LED1"] = 24
+        state.record_lighting("blue", "static", None)
+        state.record_lighting("red", "breathing", "memory")
+        backend = FakeBackend(self._devices())
+        results = RGBController(backend=backend).restore(state)
+        assert backend.resizes[0] == (1, 0, 24)
+        assert all(r.ok for r in results)
+        # "all" first, then the memory override.
+        assert backend.calls == [
+            (0, "0000FF", "static"),
+            (1, "0000FF", "static"),
+            (0, "FF0000", "breathing"),
+        ]
+
+
+def test_identify_gives_each_zone_its_own_color() -> None:
+    from rgb_controller.backends import Device, Zone
+    from rgb_controller.lighting import LightingManager
+    from rgb_controller.state import LightingState
+    from rgb_controller.controller import RGBController
+    from .conftest import FakeBackend
+
+    devices = [
+        Device(0, "RAM", "memory", ("Direct",), (Zone("DRAM", 2, False),)),
+        Device(1, "Mobo", "motherboard", ("Direct",), (Zone("D_LED1", 3, True), Zone("CPU", 1, False))),
+    ]
+    backend = FakeBackend(devices)
+    manager = LightingManager(RGBController(backend=backend), LightingState())
+    legend = manager.identify()
+    assert [entry["zone"] for entry in legend] == ["DRAM", "D_LED1", "CPU"]
+    assert len({entry["color"] for entry in legend}) == 3
+    assert backend.leds[1] == (1, ["00FF00"] * 3 + ["0000FF"])

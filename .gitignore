@@ -14,8 +14,11 @@ venv/
 .coverage
 htmlcov/
 
+# Local design scratch (concepts, renders)
+design/
+
 # Editor / OS
-.vscode/
 .idea/
+.vscode/
 *.swp
 .DS_Store

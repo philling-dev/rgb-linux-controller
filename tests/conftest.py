@@ -35,17 +35,23 @@ class FakeBackend:
         self._server_drop_indexes = set(server_drop_indexes)
         self.calls: List[Tuple[int, str, str]] = []
         self.resizes: List[Tuple[int, int, int]] = []
+        self.leds: List = []
         self.closed = False
 
     def list_devices(self) -> List[Device]:
         return list(self._devices)
 
-    def set_color(self, device: Device, color: Color, mode: str) -> None:
+    def set_color(
+        self, device: Device, color: Color, mode: str, speed=None, brightness=None, color2=None
+    ) -> None:
         if device.index in self._server_drop_indexes:
             raise ServerUnavailableError("simulated server drop")
         if device.index in self._fail_indexes:
             raise DeviceError(f"simulated failure on device {device.index}")
         self.calls.append((device.index, color.as_hex(), mode))
+
+    def set_leds(self, device: Device, colors) -> None:
+        self.leds.append((device.index, [c.as_hex() for c in colors]))
 
     def resize_zone(self, device: Device, zone: int, size: int) -> None:
         if device.index in self._fail_indexes:
@@ -69,3 +75,10 @@ def sample_devices() -> List[Device]:
 @pytest.fixture
 def fake_backend(sample_devices: List[Device]) -> FakeBackend:
     return FakeBackend(sample_devices)
+
+
+@pytest.fixture(autouse=True)
+def isolated_config(tmp_path, monkeypatch):
+    """Keep the persisted state of every test out of the real home dir."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    return tmp_path / "config"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RGB Controller
+Name[pt_BR]=Controle RGB
+Comment=Control the RGB lighting of memory, motherboard, fans and more
+Comment[pt_BR]=Controle a iluminação RGB de memórias, placa-mãe, fans e mais
+Exec=rgb-controller-tray --open
+Icon=rgb-linux-controller
+Categories=System;Settings;HardwareSettings;
+Keywords=rgb;led;openrgb;lighting;argb;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

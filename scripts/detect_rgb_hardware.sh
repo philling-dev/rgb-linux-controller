@@ -123,15 +123,14 @@ echo "- i2c-tools: $([ $I2C_TOOLS_INSTALLED -eq 1 ] && echo 'Instalado' || echo 
 echo ""
 echo "Para instalar as ferramentas faltantes:"
 if [ $OPENRGB_INSTALLED -eq 0 ]; then
-    echo "# Instalar OpenRGB:"
-    echo "wget https://openrgb.org/releases/release_0.9/openrgb_0.9_amd64_bookworm_b5f46e3.deb"
-    echo "sudo dpkg -i openrgb_0.9_amd64_bookworm_b5f46e3.deb"
-    echo "sudo apt-get install -f -y"
+    echo "# Instalar OpenRGB 1.x (o instalador do projeto baixa a versão oficial do Codeberg):"
+    echo "sudo ./install.sh"
+    echo "# ou manualmente: https://codeberg.org/OpenRGB/OpenRGB/releases"
     echo ""
 fi
 
 if [ $LIQUIDCTL_INSTALLED -eq 0 ]; then
-    echo "# Instalar liquidctl:"
+    echo "# Opcional - liquidctl (diagnóstico de coolers AIO):"
     echo "sudo apt install liquidctl"
     echo ""
 fi

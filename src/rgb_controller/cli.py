@@ -6,6 +6,7 @@ Usage examples::
     rgb-controller red --mode Breathing
     rgb-controller "#FF6600" --kind memory
     rgb-controller --leds 12 --kind motherboard   # set ARGB LED count
+    rgb-controller --restore                      # re-apply the saved state
     rgb-controller --list
 """
 
@@ -19,7 +20,9 @@ from rgb_controller import __version__
 from rgb_controller.backends import ALL_KINDS
 from rgb_controller.colors import NAMED_COLORS
 from rgb_controller.controller import DEFAULT_MODE, RGBController
+from rgb_controller.effects import ALL_EFFECTS
 from rgb_controller.errors import ColorError, ControllerError
+from rgb_controller.state import LightingState, zone_key
 
 # Emoji markers kept as constants so output stays consistent across commands.
 _ICON_OK = "✅"
@@ -50,14 +53,15 @@ def _build_parser() -> argparse.ArgumentParser:
             "Colors: "
             + ", ".join(sorted(NAMED_COLORS))
             + " or a hex code like #FF6600\n"
-            "Modes:  depend on the device — common ones are Direct, Static,\n"
-            "        Breathing, Flashing, Rainbow, Spectrum Cycle. Use --list\n"
-            "        then check OpenRGB for the exact names your device exposes.\n\n"
+            "Modes:  generic effects that work on every device: "
+            + ", ".join(ALL_EFFECTS)
+            + ",\n        or any mode name a device exposes (see --list).\n\n"
             "Examples:\n"
             "  rgb-controller blue\n"
             "  rgb-controller red --mode Breathing\n"
             "  rgb-controller '#FF6600' --kind memory\n"
             "  rgb-controller --leds 12 --kind motherboard\n"
+            "  rgb-controller --restore\n"
             "  rgb-controller --list"
         ),
     )
@@ -90,6 +94,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="List detected devices and exit",
     )
     parser.add_argument(
+        "--restore",
+        action="store_true",
+        help="Re-apply the last saved lighting and ARGB sizes, then exit",
+    )
+    parser.add_argument(
+        "--no-save",
+        action="store_true",
+        help="Do not remember this change for --restore",
+    )
+    parser.add_argument(
         "--no-sdk",
         action="store_true",
         help="Skip the SDK server and use the openrgb binary directly",
@@ -114,6 +128,12 @@ def _print_devices(controller: RGBController) -> None:
     for device in devices:
         icon = _KIND_ICONS.get(device.kind, _KIND_ICONS["other"])
         print(f"{icon} Device {device.index}: {device.name} ({device.kind})")
+        if device.modes:
+            print(f"     Modes: {', '.join(device.modes)}")
+        for index, zone in enumerate(device.zones):
+            leds = "" if zone.leds is None else f" — {zone.leds} LED(s)"
+            argb = " [ARGB]" if zone.resizable else ""
+            print(f"     Zone {index}: {zone.name}{leds}{argb}")
 
 
 def _summarize(results, total_label: str) -> int:
@@ -201,14 +221,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _print_devices(controller)
             return 0
 
+        if args.restore:
+            return _restore(controller)
+
         if args.leds is not None:
-            return _resize(controller, args.leds, args.zone, args.kind)
+            code = _resize(controller, args.leds, args.zone, args.kind)
+            if code == 0 and not args.no_save:
+                _save_sizes(controller, args.leds, args.zone, args.kind)
+            return code
 
         if not args.color:
             parser.print_help()
             return 0
 
-        return _apply_color(controller, args.color, args.mode, args.kind)
+        code = _apply_color(controller, args.color, args.mode, args.kind)
+        if code == 0 and not args.no_save:
+            state = LightingState.load()
+            state.record_lighting(args.color, args.mode, args.kind)
+            _save(state)
+        return code
     except ColorError as exc:
         print(f"{_ICON_FAIL} {exc}", file=sys.stderr)
         return 2
@@ -217,6 +248,42 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 1
     finally:
         controller.close()
+
+
+def _save(state: LightingState) -> None:
+    """Persist state; a read-only home must not fail the color change."""
+    try:
+        state.save()
+    except OSError as exc:
+        print(f"{_ICON_WARN}  Could not save state to {state.path}: {exc}", file=sys.stderr)
+
+
+def _save_sizes(
+    controller: RGBController, size: int, zone: int, kind: Optional[str]
+) -> None:
+    """Remember the zone size by device/zone name for --restore."""
+    state = LightingState.load()
+    for device in controller.devices:
+        if kind is not None and device.kind != kind:
+            continue
+        if zone < len(device.zones):
+            state.zone_sizes[zone_key(device.name, device.zones[zone].name)] = size
+    _save(state)
+
+
+def _restore(controller: RGBController) -> int:
+    """Re-apply the saved state and print a summary."""
+    state = LightingState.load()
+    if not state.lighting and not state.zone_sizes:
+        print(f"{_ICON_INFO} Nothing saved yet; apply a color first.")
+        return 0
+    print(f"{_ICON_INFO} Restoring saved lighting from {state.path}")
+    print("-" * 40)
+    results = controller.restore(state)
+    if not results:
+        print(f"{_ICON_OK} Zone sizes restored.")
+        return 0
+    return _summarize(results, "restored")
 
 
 def _cli_only_backend():

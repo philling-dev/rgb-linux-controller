@@ -1,236 +1,75 @@
 #!/bin/bash
+# RGB Linux Controller - installation check (no root needed).
+# Usage: ./test_installation.sh
 
-# RGB Linux Controller - Installation Test
-# Tests the complete installation and functionality
+PASS=0
+FAIL=0
+pass() { echo -e "\033[0;32m  ok\033[0m  $*"; PASS=$((PASS + 1)); }
+fail() { echo -e "\033[0;31mfail\033[0m  $*"; FAIL=$((FAIL + 1)); }
+warn() { echo -e "\033[1;33mwarn\033[0m  $*"; }
 
-echo "RGB Linux Controller - Installation Test"
-echo "============================================="
+echo "RGB Linux Controller - installation check"
+echo
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
-
-print_test() {
-    echo -e "${BLUE}▶ Testing: $1${NC}"
-}
-
-print_pass() {
-    echo -e "${GREEN}PASS: $1${NC}"
-}
-
-print_fail() {
-    echo -e "${RED}FAIL: $1${NC}"
-}
-
-print_warn() {
-    echo -e "${YELLOW}WARN: $1${NC}"
-}
-
-# Test 1: Check if running as root
-print_test "Root privileges"
-if [[ $EUID -eq 0 ]]; then
-    print_pass "Running as root"
-else
-    print_fail "Not running as root - some tests may fail"
-fi
-
-# Test 2: Check system compatibility
-print_test "System compatibility"
-if command -v lsb_release &> /dev/null; then
-    DISTRO=$(lsb_release -si)
-    VERSION=$(lsb_release -sr)
-    case $DISTRO in
-        "Ubuntu"|"LinuxMint"|"Pop")
-            print_pass "Supported distribution: $DISTRO $VERSION"
-            ;;
-        *)
-            print_warn "Untested distribution: $DISTRO $VERSION"
-            ;;
+# OpenRGB
+if command -v openrgb >/dev/null; then
+    version="$(openrgb --version 2>/dev/null | sed -n 's/.*Version:[[:space:]]*//p' | head -1)"
+    case "$version" in
+        1.*|[2-9].*) pass "OpenRGB $version" ;;
+        *) fail "OpenRGB $version is too old (1.x required): sudo ./install.sh" ;;
     esac
 else
-    print_warn "Could not detect distribution"
+    fail "OpenRGB not installed: sudo ./install.sh"
 fi
 
-# Test 3: Check dependencies
-print_test "Required dependencies"
-
-# Check OpenRGB
-if command -v openrgb &> /dev/null; then
-    print_pass "OpenRGB installed"
+if systemctl is-active --quiet openrgb.service; then
+    pass "openrgb.service is running"
 else
-    print_fail "OpenRGB not found"
+    fail "openrgb.service is not running: sudo systemctl enable --now openrgb"
 fi
 
-# Check liquidctl
-if command -v liquidctl &> /dev/null; then
-    print_pass "liquidctl installed"
+if timeout 2 bash -c '</dev/tcp/127.0.0.1/6742' 2>/dev/null; then
+    pass "SDK server reachable on 127.0.0.1:6742"
 else
-    print_fail "liquidctl not found"
+    fail "SDK server not reachable on 127.0.0.1:6742"
 fi
 
-# Check i2c-tools
-if command -v i2cdetect &> /dev/null; then
-    print_pass "i2c-tools installed"
+# SMBus (RGB memory)
+if [[ -e /dev/i2c-0 ]] || lsmod | grep -q '^i2c_dev'; then
+    pass "i2c-dev available"
 else
-    print_fail "i2c-tools not found"
+    warn "i2c-dev not loaded (needed for RGB memory): sudo modprobe i2c-dev"
 fi
-
-# Check Python dependencies
-if python3 -c "import smbus" 2>/dev/null; then
-    print_pass "python3-smbus available"
+if command -v i2cdetect >/dev/null && i2cdetect -l 2>/dev/null | grep -qiE 'smbus (piix4|i801)'; then
+    pass "SMBus adapter present"
+elif dmesg 2>/dev/null | grep -qiE 'conflicts with OpRegion.*SMB'; then
+    warn "SMBus blocked by ACPI; reboot after install so acpi_enforce_resources=lax applies"
 else
-    print_fail "python3-smbus not found"
+    warn "No SMBus adapter listed (fine if you have no RGB memory)"
 fi
 
-# Test 4: Check GRUB configuration
-print_test "GRUB ACPI configuration"
-if grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
-    print_pass "ACPI parameter configured in GRUB"
-    
-    # Check if it's active (requires reboot)
-    if grep -q "acpi_enforce_resources=lax" /proc/cmdline 2>/dev/null; then
-        print_pass "ACPI parameter active in kernel"
+# rgb-linux-controller
+for cmd in rgb-controller rgb-controller-tray; do
+    if command -v "$cmd" >/dev/null; then pass "$cmd installed"; else fail "$cmd missing: sudo ./install.sh"; fi
+done
+
+python3 - <<'EOF' && pass "GTK, WebKitGTK and AppIndicator bindings" || fail "Missing GUI bindings (python3-gi, gir1.2-webkit2-4.1, gir1.2-ayatanaappindicator3-0.1)"
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+gi.require_version("AyatanaAppIndicator3", "0.1")
+from gi.repository import Gtk, WebKit2, AyatanaAppIndicator3  # noqa: F401
+EOF
+
+if command -v rgb-controller >/dev/null; then
+    devices="$(rgb-controller --list 2>/dev/null | grep -c 'Device [0-9]*:')"
+    if [[ "$devices" -gt 0 ]]; then
+        pass "$devices RGB device(s) detected"
     else
-        print_warn "ACPI parameter not active - reboot required"
-    fi
-else
-    print_fail "ACPI parameter not configured"
-fi
-
-# Test 5: Hardware detection
-print_test "Hardware detection"
-
-# USB RGB devices
-usb_rgb=$(lsusb | grep -i -E "(rgb|led|corsair|aigo|cooler|ite)" | wc -l)
-if [[ $usb_rgb -gt 0 ]]; then
-    print_pass "Found $usb_rgb USB RGB device(s)"
-else
-    print_warn "No USB RGB devices detected"
-fi
-
-# I2C devices
-if [[ $EUID -eq 0 ]]; then
-    i2c_devices=$(i2cdetect -y -r 0 2>/dev/null | grep -v "^     " | grep -o "[0-9a-f][0-9a-f]" | wc -l)
-    if [[ $i2c_devices -gt 0 ]]; then
-        print_pass "Found $i2c_devices I2C device(s)"
-    else
-        print_warn "No I2C devices detected"
-    fi
-else
-    print_warn "Skipping I2C test (requires root)"
-fi
-
-# OpenRGB device detection
-if command -v openrgb &> /dev/null; then
-    if [[ $EUID -eq 0 ]]; then
-        rgb_devices=$(openrgb --list-devices 2>/dev/null | grep -cE "^[0-9]+:")
-        if [[ $rgb_devices -gt 0 ]]; then
-            print_pass "OpenRGB detected $rgb_devices RGB device(s)"
-        else
-            print_warn "OpenRGB found no devices (may need reboot)"
-        fi
-    else
-        print_warn "Skipping OpenRGB test (requires root)"
+        fail "No RGB devices detected (see docs/INSTALLATION.md, Troubleshooting)"
     fi
 fi
 
-# Test 6: RGB Controller installation
-print_test "RGB Controller installation"
-
-if command -v rgb-controller &> /dev/null; then
-    print_pass "RGB Controller command installed"
-elif [[ -f "./src/rgb_controller/cli.py" ]]; then
-    print_pass "RGB Controller found in development location"
-else
-    print_fail "RGB Controller not found"
-fi
-
-if command -v rgb-controller &> /dev/null; then
-    print_pass "RGB Controller command available"
-else
-    print_warn "RGB Controller command not in PATH"
-fi
-
-# Test 7: Permissions
-print_test "System permissions"
-
-# Check hidraw permissions
-hidraw_count=$(ls /dev/hidraw* 2>/dev/null | wc -l)
-if [[ $hidraw_count -gt 0 ]]; then
-    print_pass "Found $hidraw_count HID device(s)"
-    
-    # Check permissions
-    if ls -la /dev/hidraw* 2>/dev/null | grep -q "rw-rw-rw-"; then
-        print_pass "HID devices have correct permissions"
-    else
-        print_warn "HID devices may need permission fix"
-    fi
-else
-    print_warn "No HID devices found"
-fi
-
-# Check i2c permissions
-i2c_count=$(ls /dev/i2c-* 2>/dev/null | wc -l)
-if [[ $i2c_count -gt 0 ]]; then
-    print_pass "Found $i2c_count I2C interface(s)"
-else
-    print_warn "No I2C interfaces found"
-fi
-
-# Test 8: Functional test (if root)
-if [[ $EUID -eq 0 ]] && command -v rgb-controller &> /dev/null; then
-    print_test "Functional RGB control test"
-    
-    # Test device listing
-    if rgb-controller --list &> /dev/null; then
-        print_pass "RGB device listing works"
-        
-        # Test color control (brief test)
-        if timeout 5 rgb-controller blue &> /dev/null; then
-            print_pass "RGB color control works"
-        else
-            print_warn "RGB color control may have issues"
-        fi
-    else
-        print_warn "RGB device listing failed"
-    fi
-else
-    print_warn "Skipping functional test (requires root and installation)"
-fi
-
-# Summary
-echo ""
-echo "Test Summary"
-echo "==============="
-
-# Count passed tests (simple heuristic)
-if command -v openrgb &> /dev/null && command -v liquidctl &> /dev/null && command -v i2cdetect &> /dev/null; then
-    echo "Core dependencies: INSTALLED"
-else
-    echo "Core dependencies: MISSING"
-fi
-
-if grep -q "acpi_enforce_resources=lax" /etc/default/grub; then
-    echo "ACPI configuration: CONFIGURED"
-else
-    echo "ACPI configuration: MISSING"
-fi
-
-if command -v rgb-controller &> /dev/null; then
-    echo "RGB Controller: INSTALLED"
-else
-    echo "RGB Controller: MISSING"
-fi
-
-echo ""
-echo "Next steps:"
-echo "   1. If ACPI shows MISSING: Run installer script"
-echo "   2. If tests show MISSING: Reboot system"  
-echo "   3. If everything shows OK: Try 'sudo rgb-controller blue'"
-
-echo ""
-echo "For installation: curl -fsSL [URL] | sudo bash"
-echo "For help: Create issue with this test output"
+echo
+echo "$PASS passed, $FAIL failed"
+[[ $FAIL -eq 0 ]]

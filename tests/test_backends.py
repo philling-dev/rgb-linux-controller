@@ -273,3 +273,123 @@ class TestCreateBackendFallback:
 
 def _raising_sdk(*_args, **_kwargs):
     raise ServerUnavailableError("SDK unavailable (test)")
+
+
+class _ColorMode:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+class TestSdkModeSpecificColor:
+    def test_hardware_effect_gets_color_in_mode(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("Mobo", "MOTHERBOARD", ["Direct", "Breathing"])
+        breathing = sdk_dev.modes[1]
+        breathing.color_mode = _ColorMode("MODE_SPECIFIC")
+        breathing.colors_min = 1
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(Device(0, "Mobo", "motherboard"), Color(255, 0, 0), "breathing")
+        # The mode object (with its color list) is sent, not just the name.
+        assert sdk_dev.active_mode is breathing
+        assert breathing.colors == [(255, 0, 0)]
+        assert sdk_dev.color is None
+
+    def test_static_resolves_to_direct_per_led(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("RAM", "DRAM", ["Direct", "Color Pulse"])
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(Device(0, "RAM", "memory"), Color(0, 0, 255), "static")
+        assert sdk_dev.active_mode == "Direct"
+        assert sdk_dev.color == (0, 0, 255)
+
+    def test_off_without_off_mode_writes_black(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("RAM", "DRAM", ["Direct"])
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(Device(0, "RAM", "memory"), Color(255, 255, 255), "off")
+        assert sdk_dev.active_mode == "Direct"
+        assert sdk_dev.color == (0, 0, 0)
+
+
+class TestSdkBrightness:
+    def _mode(self, name, color_mode, flags, bmin=None, bmax=None, smin=None, smax=None):
+        mode = _FakeMode(name)
+        mode.color_mode = _ColorMode(color_mode)
+        mode.flags = flags
+        mode.brightness_min, mode.brightness_max = bmin, bmax
+        mode.speed_min, mode.speed_max = smin, smax
+        mode.colors_min = 1
+        return mode
+
+    def test_direct_scales_color_even_if_device_claims_brightness(self, monkeypatch) -> None:
+        # Gigabyte Direct reports brightness 0-255 but ignores it.
+        sdk_dev = _FakeSdkDevice("Mobo", "MOTHERBOARD", [])
+        sdk_dev.modes = [self._mode("Direct", "PER_LED", 48, 0, 255)]
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(Device(0, "Mobo", "motherboard"), Color(200, 100, 0), "static", brightness=50)
+        assert sdk_dev.color == (100, 50, 0)
+
+    def test_hardware_mode_uses_hardware_brightness_and_speed(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("Mobo", "MOTHERBOARD", [])
+        breathing = self._mode("Breathing", "MODE_SPECIFIC", 209, 0, 100, 9, 0)
+        sdk_dev.modes = [breathing]
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(
+            Device(0, "Mobo", "motherboard"), Color(255, 0, 0), "breathing", speed=100, brightness=40
+        )
+        assert breathing.brightness == 40
+        assert breathing.speed == 0  # inverted range: fastest is 0
+        assert breathing.colors == [(255, 0, 0)]
+
+    def test_speed_ignored_without_flag(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("Mobo", "MOTHERBOARD", [])
+        random_mode = self._mode("Random", "NONE", 16, 0, 255, 1, 5)
+        sdk_dev.modes = [random_mode]
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(Device(0, "Mobo", "motherboard"), Color(1, 2, 3), "Random", speed=100)
+        assert not hasattr(random_mode, "speed")
+
+    def test_two_color_mode_gets_color2(self, monkeypatch) -> None:
+        sdk_dev = _FakeSdkDevice("RAM", "DRAM", [])
+        pulse = self._mode("Color Pulse", "MODE_SPECIFIC", 721, 0, 255, 0, 2)
+        pulse.colors_min = 2
+        sdk_dev.modes = [pulse]
+        backend = _make_sdk_backend(monkeypatch, [sdk_dev])
+        backend.set_color(
+            Device(0, "RAM", "memory"), Color(255, 0, 0), "breathing", color2=Color(0, 0, 255)
+        )
+        assert pulse.colors == [(255, 0, 0), (0, 0, 255)]
+
+
+class TestSdkReconnect:
+    def test_drops_are_retried_on_a_new_connection(self, monkeypatch) -> None:
+        dropped = _FakeSdkDevice("RAM", "DRAM", ["Direct"])
+
+        def boom(_color):
+            raise ConnectionResetError("server busy")
+
+        dropped.set_color = boom
+        healthy = _FakeSdkDevice("RAM", "DRAM", ["Direct"])
+        backend = _make_sdk_backend(monkeypatch, [dropped])
+        connections = []
+
+        def fake_client(*_a, **_k):
+            client = _FakeClient([healthy])
+            connections.append(client)
+            return client
+
+        backend._client_class = fake_client
+        backend._host, backend._port = "127.0.0.1", 6742
+        backend.set_color(Device(0, "RAM", "memory"), Color(0, 255, 0), "static")
+        assert len(connections) == 1
+        assert healthy.color == (0, 255, 0)
+
+    def test_server_down_raises_server_unavailable(self, monkeypatch) -> None:
+        dead = _FakeSdkDevice("RAM", "DRAM", ["Direct"])
+        dead.set_color = lambda _c: (_ for _ in ()).throw(BrokenPipeError("gone"))
+        backend = _make_sdk_backend(monkeypatch, [dead])
+
+        def refuse(*_a, **_k):
+            raise ConnectionRefusedError("no server")
+
+        backend._client_class = refuse
+        backend._host, backend._port = "127.0.0.1", 6742
+        with pytest.raises(ServerUnavailableError):
+            backend.set_color(Device(0, "RAM", "memory"), Color(1, 2, 3), "static")

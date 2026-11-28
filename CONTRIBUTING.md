@@ -50,10 +50,11 @@ it runs anywhere without an OpenRGB server or RGB devices:
 
 ```bash
 # Install the package with dev tooling
-pip install -e ".[dev]"
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e ".[dev]"
 
 # Run the full unit-test suite
-pytest
+.venv/bin/pytest
 
 # Format and lint before opening a PR
 black src tests
@@ -86,8 +87,10 @@ uname -a
 
 ### 2. Detection Code
 Most devices work out of the box through OpenRGB. If a device needs a new
-category, extend `classify_device()` in `src/rgb_controller/backends.py` and add
-a matching case to `TestClassifyDevice` in `tests/test_backends.py`.
+category, extend `_NAME_KIND_RULES` / `classify_by_name()` in `src/rgb_controller/backends.py`
+and add a matching case to `TestClassifyByName` in `tests/test_backends.py`. Devices whose
+built-in effects use unusual mode names can be mapped in `EFFECT_MODES`
+(`src/rgb_controller/effects.py`).
 
 ### 3. Protocol Implementation
 Device protocols live in OpenRGB itself — if your device isn't detected, the fix
@@ -108,19 +111,26 @@ so we can track compatibility and, if useful, add a category mapping.
 - Raise the typed exceptions from `errors.py` instead of bare `Exception`
 
 ```python
-def classify_device(name: str) -> str:
-    """Map a raw OpenRGB device name to a coarse category.
+def resolve_mode(requested: str, available: Sequence[str]) -> Optional[str]:
+    """Pick the device mode that best implements ``requested``.
 
     Args:
-        name: The device name reported by OpenRGB.
+        requested: Generic effect or device mode name.
+        available: Mode names the device supports.
 
     Returns:
-        One of "memory", "motherboard", "cooler", ... or "other".
+        The device's mode name, or ``None`` if nothing matches.
     """
-    lowered = name.lower()
-    if "dram" in lowered or "vengeance" in lowered:
-        return "memory"
-    return "other"
+```
+
+### Interface (`src/rgb_controller/ui/`)
+- Plain HTML/CSS/JS, no build step and no network access (strict CSP)
+- Effect math in `app.js` must mirror `engine.py` — update both and the engine tests together
+- Check every visual change with the snapshot tool before opening a pull request:
+
+```bash
+.venv/bin/python tools/ui_snapshot.py /tmp/ui.png lighting 1280 800
+RGB_CONTROLLER_THEME=dark .venv/bin/python tools/ui_snapshot.py /tmp/ui-dark.png color
 ```
 
 ### Shell Scripts

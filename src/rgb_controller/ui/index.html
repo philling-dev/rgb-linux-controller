@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>Controle RGB</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <main>
+    <header class="top">
+      <span class="brand"><i></i><span data-i18n="title">Controle RGB</span></span>
+      <nav>
+        <button class="nav on" data-page="lighting" data-i18n="lighting">Iluminação</button>
+        <button class="nav" data-page="devices" data-i18n="devices">Dispositivos</button>
+      </nav>
+      <label class="power" id="power-wrap"><span data-i18n="lights">Luzes</span>
+        <input type="checkbox" id="power" checked><span class="tg"></span></label>
+    </header>
+
+    <!-- =================== Iluminação =================== -->
+    <section class="page on" id="page-lighting">
+      <h1 data-i18n="lighting">Iluminação</h1>
+      <div class="lede" id="lede"></div>
+      <div class="scene"><canvas id="scene"></canvas></div>
+    </section>
+
+    <!-- =================== Dispositivos =================== -->
+    <section class="page" id="page-devices">
+      <h1 data-i18n="devices">Dispositivos</h1>
+      <div class="lede" data-i18n="devices_lede"></div>
+      <div class="dev-list" id="dev-list"></div>
+    </section>
+
+    <footer class="foot"><span><span class="ok" id="ok"></span><span id="status"></span></span><span id="version"></span></footer>
+  </main>
+
+  <!-- =================== Coluna lateral =================== -->
+  <aside class="side" id="side-lighting">
+    <div class="block">
+      <div class="k" data-i18n="apply_to">Aplicar em</div>
+      <div class="chips" id="scope"></div>
+    </div>
+    <div class="block effects">
+      <div class="k" data-i18n="effect">Efeito</div>
+      <div class="fx" id="effects"></div>
+    </div>
+    <div class="block" id="color-block">
+      <div class="k" data-i18n="color">Cor</div>
+      <div class="color">
+        <div class="pair"><span id="pair1"></span><span id="pair2"></span></div>
+        <div class="hex"><span id="pair-hex"></span><small id="pair-sub"></small></div>
+        <button class="link" id="edit-color" data-i18n="edit">Editar</button>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k" data-i18n="adjust">Ajustes</div>
+      <div class="sl" id="speed-row"><span data-i18n="speed">Velocidade</span><input type="range" id="speed" min="0" max="100"><span class="num" id="speed-val"></span></div>
+      <div class="sl"><span data-i18n="brightness">Brilho</span><input type="range" id="brightness" min="5" max="100"><span class="num" id="brightness-val"></span></div>
+      <label class="opt" title=""><span><span data-i18n="sync">Sincronizar dispositivos</span><small data-i18n="sync_hint"></small></span>
+        <input type="checkbox" id="sync" checked><span class="tg"></span></label>
+    </div>
+  </aside>
+
+  <aside class="side" id="side-color" hidden>
+    <div class="k row"><span data-i18n="color">Cor</span><span class="esc">Esc</span></div>
+    <div class="slots">
+      <button class="slot on" data-slot="1"><i id="slot1"></i><span data-i18n="primary">Principal</span></button>
+      <button class="slot" data-slot="2"><i id="slot2"></i><span data-i18n="secondary">Secundária</span><b class="x" id="slot2-clear">×</b></button>
+    </div>
+    <p class="note small" id="second-note" hidden></p>
+    <div>
+      <div class="sv" id="sv"><div class="knob" id="sv-knob"></div></div>
+      <div class="hue" id="hue"><div class="knob" id="hue-knob"></div></div>
+      <div class="fields">
+        <label><small>HEX</small><input id="f-hex" maxlength="7" spellcheck="false"></label>
+        <label><small>R</small><input id="f-r" type="number" min="0" max="255"></label>
+        <label><small>G</small><input id="f-g" type="number" min="0" max="255"></label>
+        <label><small>B</small><input id="f-b" type="number" min="0" max="255"></label>
+      </div>
+    </div>
+    <div><div class="k" data-i18n="favorites">Favoritas</div><div class="favs" id="favs"></div></div>
+    <div><div class="k" data-i18n="suggestions">Sugestões</div><div class="favs" id="pairs"></div></div>
+    <button class="pillbtn done" id="done2" data-i18n="done">Concluir</button>
+  </aside>
+
+  <aside class="side" id="side-devices" hidden>
+    <div class="block"><div class="k" data-i18n="about_argb">Sobre as conexões ARGB</div><p class="note" data-i18n-html="argb_text"></p></div>
+    <div class="block"><div class="k" data-i18n="identify">Identificar</div><p class="note" data-i18n="identify_text"></p>
+      <button class="pillbtn" id="identify" data-i18n="identify_btn">Identificar conexões</button>
+      <div class="legend" id="legend"></div></div>
+    <div class="block"><div class="k" data-i18n="service">Serviço</div><p class="note"><span class="ok"></span>openrgb.service · 127.0.0.1:6742</p></div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
